@@ -1,0 +1,93 @@
+/* Paw Art Studio — subtle winter / New Year theme */
+:root {
+  --pas-winter-ice: #b8e7ff;
+  --pas-winter-blue: #7cc9f2;
+  --pas-winter-red: #d96b82;
+  --pas-winter-green: #78bfa1;
+  --pas-winter-gold: #e8c98a;
+}
+
+html {
+  scrollbar-color: var(--pas-winter-blue) #101827;
+}
+
+body {
+  position: relative;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: -12vh 0 0;
+  z-index: 9998;
+  pointer-events: none;
+  opacity: .38;
+  background-image:
+    radial-gradient(2px 2px at 18px 26px, rgba(255,255,255,.92) 98%, transparent),
+    radial-gradient(1.5px 1.5px at 74px 112px, rgba(190,230,255,.9) 98%, transparent),
+    radial-gradient(2.5px 2.5px at 146px 62px, rgba(255,255,255,.8) 98%, transparent),
+    radial-gradient(1px 1px at 212px 164px, rgba(210,240,255,.9) 98%, transparent);
+  background-size: 260px 220px;
+  animation: pas-winter-snow 22s linear infinite;
+}
+
+#header {
+  border-bottom: 1px solid rgba(184, 231, 255, .16);
+  box-shadow: 0 8px 30px rgba(67, 143, 190, .07);
+}
+
+#header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  pointer-events: none;
+  opacity: .72;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    var(--pas-winter-green) 18%,
+    var(--pas-winter-ice) 38%,
+    var(--pas-winter-red) 62%,
+    var(--pas-winter-gold) 82%,
+    transparent 100%);
+}
+
+.logo-avatar {
+  box-shadow: 0 0 0 2px rgba(184, 231, 255, .16), 0 0 18px rgba(124, 201, 242, .16);
+}
+
+.btn-primary,
+.btn-login,
+.paw-inquiry-action {
+  box-shadow: 0 8px 24px rgba(124, 201, 242, .12);
+}
+
+.service-card,
+.project-card,
+.pricing-card,
+.portfolio-item,
+.about-stat {
+  border-color: rgba(184, 231, 255, .12);
+}
+
+.footer {
+  border-top: 1px solid rgba(184, 231, 255, .14);
+}
+
+@keyframes pas-winter-snow {
+  from { background-position: 0 -220px; }
+  to { background-position: 0 440px; }
+}
+
+@media (max-width: 700px) {
+  body::before {
+    opacity: .24;
+    background-size: 220px 190px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before { animation: none; }
+}
