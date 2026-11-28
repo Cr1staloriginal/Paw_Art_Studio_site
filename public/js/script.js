@@ -1431,19 +1431,102 @@ async function handlePortfolioUpload(e) {
 }
 async function deletePortfolioItem(id) { if (!confirm('Удалить работу?')) return; try { await api(`/api/portfolio/${id}`, { method: 'DELETE' }); await loadMyPortfolio(); await loadAllPortfolio(); showToast('🗑️ Удалено'); } catch (err) { showToast('❌ ' + err.message, 'error'); } }
 
-/* SOCKET */
+/* SOCKET + REST fallback */
+let chatFallbackTimer = null;
+let socketErrorToastShown = false;
+
+function stopChatFallback() {
+    if (chatFallbackTimer) {
+        clearInterval(chatFallbackTimer);
+        chatFallbackTimer = null;
+    }
+}
+
+async function syncOpenChatMessages() {
+    const chatId = Number(state.currentChatId);
+    if (!state.user || !chatId || document.hidden) return;
+    try {
+        const { messages = [] } = await api('/api/chats/' + chatId + '/messages');
+        if (Number(state.currentChatId) !== chatId) return;
+        const previous = state.chatMessages[chatId] || [];
+        const previousIds = new Set(previous.map(message => Number(message.id)));
+        state.chatMessages[chatId] = messages;
+        if (messages.some(message => !previousIds.has(Number(message.id)))) {
+            renderChatMessages(messages);
+        }
+    } catch (err) {
+        // REST remains the source of truth; don't spam users during temporary network loss.
+        console.warn('[Messenger] fallback sync failed:', err.message);
+    }
+}
+
+function startChatFallback() {
+    if (chatFallbackTimer) return;
+    chatFallbackTimer = setInterval(syncOpenChatMessages, 10000);
+    syncOpenChatMessages();
+}
+
 function connectSocket() {
     if (!getToken() || typeof io !== 'function') return;
     if (state.socket) state.socket.disconnect();
-    state.socket = io({ auth: { token: getToken() } });
-    state.socket.on('connect', () => { if (state.currentChatId) state.socket.emit('chat:join', { chatId: state.currentChatId }); });
-    state.socket.on('connect_error', (err) => showToast('❌ Чат: ' + (err.message || 'ошибка соединения'), 'error'));
+    state.socket = io({
+        auth: { token: getToken() },
+        reconnection: true,
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 10000,
+        timeout: 20000,
+    });
+    state.socket.on('connect', () => {
+        socketErrorToastShown = false;
+        stopChatFallback();
+        if (state.currentChatId) state.socket.emit('chat:join', { chatId: state.currentChatId });
+    });
+    state.socket.on('connect_error', (err) => {
+        startChatFallback();
+        if (!socketErrorToastShown) {
+            socketErrorToastShown = true;
+            showToast('Чат временно работает в резервном режиме. Сообщения будут обновляться автоматически.', 'error');
+            console.warn('[Messenger] Socket.IO connection failed:', err?.message || err);
+        }
+    });
     state.socket.on('chat:error', (data) => showToast('❌ ' + (data?.message || 'Сообщение не отправлено'), 'error'));
-    state.socket.on('chat:new', (msg) => { const arr = state.chatMessages[msg.chatId] || []; const isNew = !arr.some(m => Number(m.id) === Number(msg.id)); if (isNew) { arr.push(msg); state.chatMessages[msg.chatId] = arr; if (state.currentChatId === Number(msg.chatId)) appendMessageToWindow(msg); loadChats(); } });
-    state.socket.on('chat:notify', ({ chatId, message }) => { if (state.currentChatId !== chatId) { incrementUnreadBadge(); showToast(`💬 ${message.senderName}: ${message.text.slice(0, 40)}`); } });
-    state.socket.on('presence', ({ userId, online }) => { if (online) state.onlineUsers.add(userId); else state.onlineUsers.delete(userId); renderChatList(); });
-    state.socket.on('chat:typing', ({ name }) => { const el = document.getElementById('chatHeadRole'); if (el) { const orig = el.dataset.orig || el.textContent; el.dataset.orig = orig; el.textContent = `${name} печатает...`; clearTimeout(el._t); el._t = setTimeout(() => { el.textContent = orig; }, 2000); } });
+    state.socket.on('chat:new', (msg) => {
+        const arr = state.chatMessages[msg.chatId] || [];
+        const isNew = !arr.some(m => Number(m.id) === Number(msg.id));
+        if (isNew) {
+            arr.push(msg);
+            state.chatMessages[msg.chatId] = arr;
+            if (state.currentChatId === Number(msg.chatId)) appendMessageToWindow(msg);
+            loadChats();
+        }
+    });
+    state.socket.on('chat:notify', ({ chatId, message }) => {
+        if (state.currentChatId !== Number(chatId)) {
+            incrementUnreadBadge();
+            showToast(`💬 ${message.senderName}: ${message.text.slice(0, 40)}`);
+        }
+    });
+    state.socket.on('presence', ({ userId, online }) => {
+        if (online) state.onlineUsers.add(userId);
+        else state.onlineUsers.delete(userId);
+        renderChatList();
+    });
+    state.socket.on('chat:typing', ({ name }) => {
+        const el = document.getElementById('chatHeadRole');
+        if (el) {
+            const orig = el.dataset.orig || el.textContent;
+            el.dataset.orig = orig;
+            el.textContent = `${name} печатает...`;
+            clearTimeout(el._t);
+            el._t = setTimeout(() => { el.textContent = orig; }, 2000);
+        }
+    });
 }
+
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !state.socket?.connected && state.currentChatId) syncOpenChatMessages();
+});
 function incrementUnreadBadge() { const badge = document.getElementById('chatBadge'); if (!badge) return; const cur = parseInt(badge.textContent || '0', 10) || 0; badge.textContent = cur + 1; badge.classList.remove('hidden'); }
 
 /* MESSENGER */
