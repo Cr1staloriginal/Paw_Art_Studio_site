@@ -67,6 +67,7 @@ const allowedOrigins = new Set([
 ]);
 function checkOrigin(origin, callback) {
   if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+  console.warn('[CORS] blocked origin:', origin);
   return callback(new Error('Origin is not allowed by CORS'));
 }
 const io = new SocketServer(server, {
@@ -685,6 +686,26 @@ app.get('/api/exchange-rate', async (req, res) => {
       return res.json({ base: 'USD', quote: 'RUB', rubPerUsd: fxRateCache.rate, date: fxRateCache.date, approximate: true, stale: true });
     }
     res.status(503).json({ error: 'Exchange rate is temporarily unavailable' });
+  }
+});
+
+app.get('/health/ready', (req, res) => {
+  try {
+    db.prepare('SELECT 1 AS ok').get();
+    res.set('Cache-Control', 'no-store');
+    return res.json({
+      status: 'ready',
+      database: 'ok',
+      uptime: process.uptime(),
+      timestamp: Date.now(),
+    });
+  } catch (error) {
+    console.error('[Health] readiness check failed:', error.message);
+    return res.status(503).json({
+      status: 'not_ready',
+      database: 'error',
+      timestamp: Date.now(),
+    });
   }
 });
 
