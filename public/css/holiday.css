@@ -1,105 +1,105 @@
-/* Paw Art Studio — winter holiday theme */
+
+/* Full festive treatment: soft snowfall, header garland and frosted UI */
 :root {
-  --pas-winter-ice: #b8e7ff;
-  --pas-winter-blue: #7cc9f2;
-  --pas-winter-red: #d96b82;
-  --pas-winter-green: #78bfa1;
-  --pas-winter-gold: #e8c98a;
+  --pas-winter-ice: #c9efff;
+  --pas-winter-blue: #83cbed;
+  --pas-winter-red: #e27b91;
+  --pas-winter-green: #83c9a8;
+  --pas-winter-gold: #f0d18b;
 }
-
 html { scrollbar-color: var(--pas-winter-blue) #101827; }
-
 body { position: relative; }
-
 body::before {
   content: "";
   position: fixed;
-  inset: -12vh 0 0;
+  inset: -18vh 0 0;
   z-index: 9998;
   pointer-events: none;
-  opacity: .32;
+  opacity: .48;
   background-image:
-    radial-gradient(2px 2px at 18px 26px, rgba(255,255,255,.92) 98%, transparent),
-    radial-gradient(1.5px 1.5px at 74px 112px, rgba(190,230,255,.9) 98%, transparent),
-    radial-gradient(2.5px 2.5px at 146px 62px, rgba(255,255,255,.8) 98%, transparent),
-    radial-gradient(1px 1px at 212px 164px, rgba(210,240,255,.9) 98%, transparent);
+    radial-gradient(2px 2px at 18px 26px, rgba(255,255,255,.98) 98%, transparent),
+    radial-gradient(1.5px 1.5px at 74px 112px, rgba(190,230,255,.95) 98%, transparent),
+    radial-gradient(2.5px 2.5px at 146px 62px, rgba(255,255,255,.9) 98%, transparent),
+    radial-gradient(1px 1px at 212px 164px, rgba(210,240,255,.95) 98%, transparent),
+    radial-gradient(2px 2px at 245px 18px, rgba(255,255,255,.85) 98%, transparent);
   background-size: 260px 220px;
-  animation: pas-winter-snow 22s linear infinite;
+  animation: pas-winter-snow 18s linear infinite;
 }
-
 #header {
   position: relative;
-  border-bottom: 1px solid rgba(184, 231, 255, .2);
-  box-shadow: 0 8px 30px rgba(67, 143, 190, .08);
+  isolation: isolate;
+  border-bottom: 1px solid rgba(184,231,255,.2);
+  box-shadow: 0 8px 30px rgba(67,143,190,.1);
 }
-
+/* Garland hangs over the header edge without covering links or controls. */
+#header::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  left: 0; right: 0; top: 0;
+  height: 23px;
+  opacity: .92;
+  background:
+    radial-gradient(ellipse at 7% 0%, transparent 0 35%, rgba(35,65,56,.9) 36% 38%, transparent 39%) 0 0 / 150px 22px repeat-x,
+    radial-gradient(circle at 12px 15px, #ffdb8a 0 2.8px, transparent 4px) 0 0 / 76px 24px repeat-x,
+    radial-gradient(circle at 38px 17px, #f28da0 0 2.8px, transparent 4px) 0 0 / 76px 24px repeat-x,
+    radial-gradient(circle at 63px 14px, #a6e5c4 0 2.8px, transparent 4px) 0 0 / 76px 24px repeat-x;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,.24));
+}
 #header::after {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
+  z-index: 1;
+  left: 0; right: 0; bottom: -1px;
   height: 2px;
   pointer-events: none;
-  opacity: .8;
   background: linear-gradient(90deg, transparent, var(--pas-winter-green), var(--pas-winter-ice), var(--pas-winter-red), var(--pas-winter-gold), transparent);
 }
-
 .logo-avatar {
-  box-shadow: 0 0 0 2px rgba(184, 231, 255, .18), 0 0 18px rgba(124, 201, 242, .18);
+  box-shadow: 0 0 0 2px rgba(184,231,255,.2), 0 0 18px rgba(124,201,242,.2);
 }
-
 .hero {
-  background-image: radial-gradient(ellipse at 85% 12%, rgba(124, 201, 242, .12), transparent 42%);
+  background-image: radial-gradient(ellipse at 85% 12%, rgba(124,201,242,.15), transparent 42%);
 }
-
-.hero-eyebrow,
-.section-kicker {
-  color: var(--pas-winter-ice);
+.hero-eyebrow, .section-kicker { color: var(--pas-winter-ice); }
+.service-card, .paw-service-card, .package-offer-card, .project-card,
+.portfolio-item, .balance-card {
+  border-color: rgba(184,231,255,.2);
+  box-shadow: inset 0 1px rgba(255,255,255,.035);
 }
-
-.service-card,
-.paw-service-card,
-.package-offer-card,
-.project-card,
-.portfolio-item,
-.balance-card {
-  border-color: rgba(184, 231, 255, .15);
+.service-card::before, .paw-service-card::before, .package-offer-card::before,
+.project-card::before, .portfolio-item::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 12px; right: 12px;
+  height: 5px;
+  pointer-events: none;
+  border-radius: 0 0 50% 50%;
+  background: radial-gradient(ellipse, rgba(255,255,255,.65), rgba(201,239,255,.12) 60%, transparent 72%);
 }
-
-.service-card:hover,
-.paw-service-card:hover,
-.package-offer-card:hover {
-  border-color: rgba(184, 231, 255, .42);
-  box-shadow: 0 12px 34px rgba(67, 143, 190, .1);
+.btn-primary, .btn-login, .paw-inquiry-action, .chat-chip, .balance-chip {
+  box-shadow: 0 7px 22px rgba(124,201,242,.16), inset 0 1px rgba(255,255,255,.14);
+  border-color: rgba(201,239,255,.28);
 }
-
-.btn-primary,
-.btn-login,
-.paw-inquiry-action {
-  box-shadow: 0 8px 24px rgba(124, 201, 242, .14);
+.btn-primary:hover, .btn-login:hover, .paw-inquiry-action:hover {
+  box-shadow: 0 0 0 2px rgba(201,239,255,.12), 0 8px 26px rgba(124,201,242,.22);
 }
-
-.footer {
-  border-top: 1px solid rgba(184, 231, 255, .16);
-}
-
-.footer-bottom {
-  border-top-color: rgba(184, 231, 255, .12);
-}
-
+.footer { border-top: 1px solid rgba(184,231,255,.2); }
+.footer-bottom { border-top-color: rgba(184,231,255,.14); }
 @keyframes pas-winter-snow {
   from { background-position: 0 -220px; }
   to { background-position: 0 440px; }
 }
-
-@media (max-width: 700px) {
-  body::before {
-    opacity: .22;
-    background-size: 220px 190px;
-  }
+@keyframes pas-garland-glow {
+  0%,100% { opacity: .78; }
+  50% { opacity: 1; }
 }
-
+#header::before { animation: pas-garland-glow 3.8s ease-in-out infinite; }
+@media (max-width: 700px) {
+  body::before { opacity: .3; background-size: 220px 190px; }
+  #header::before { height: 19px; opacity: .78; }
+}
 @media (prefers-reduced-motion: reduce) {
-  body::before { animation: none; }
+  body::before, #header::before { animation: none; }
 }
