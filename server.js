@@ -74,6 +74,17 @@ const io = new SocketServer(server, {
   transports: ['websocket', 'polling'],
 });
 
+// Keep a compact diagnostic trail for failed handshakes without logging credentials.
+io.engine.on('connection_error', (err) => {
+  console.error('[Socket.IO] connection_error', {
+    code: err.code,
+    message: err.message,
+    context: err.context?.name || null,
+    origin: err.req?.headers?.origin || null,
+    transport: err.req?._query?.transport || null,
+  });
+});
+
 // --- Multer ---
 const storage = multer.diskStorage({
   destination: (req, file, cb) =>
