@@ -527,7 +527,15 @@ function authRateLimit({ windowMs = 15 * 60 * 1000, max = 8 } = {}) {
   };
 }
 app.use(express.json({ limit: '2mb' }));
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: IS_PROD ? '7d' : 0 }));
+app.use(express.static(path.join(__dirname, 'public'), {
+  maxAge: 0,
+  setHeaders(res, filePath) {
+    // HTML/CSS/JS must be revalidated so visitors don't keep stale application code.
+    if (/\\.(?:html?|css|js)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    }
+  },
+}));
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: IS_PROD ? '30d' : 0 }));
 
 // --- Helpers ---
