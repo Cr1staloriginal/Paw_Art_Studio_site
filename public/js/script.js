@@ -1483,11 +1483,17 @@ function connectSocket() {
         if (state.currentChatId) state.socket.emit('chat:join', { chatId: state.currentChatId });
     });
     state.socket.on('connect_error', (err) => {
-        startChatFallback();
-        if (!socketErrorToastShown) {
+        if (state.currentChatId) startChatFallback();
+        if (state.currentChatId && !socketErrorToastShown) {
             socketErrorToastShown = true;
             showToast('Чат временно работает в резервном режиме. Сообщения будут обновляться автоматически.', 'error');
-            console.warn('[Messenger] Socket.IO connection failed:', err?.message || err);
+        }
+        console.warn('[Messenger] Socket.IO connection failed:', err?.message || err);
+    });
+    state.socket.on('disconnect', (reason) => {
+        if (state.currentChatId) {
+            startChatFallback();
+            console.warn('[Messenger] Socket.IO disconnected:', reason);
         }
     });
     state.socket.on('chat:error', (data) => showToast('❌ ' + (data?.message || 'Сообщение не отправлено'), 'error'));
@@ -1602,6 +1608,8 @@ async function openChatWith(peerId,projectId=null) {
         if(projectId)body.projectId=Number(projectId);
         const {chatId,peer}=await api('/api/chats',{method:'POST',body});
         state.currentChatId=Number(chatId);
+        if (state.socket?.connected) stopChatFallback();
+        else startChatFallback();
         state.chatPeer=peer||state.chats.find(c=>c.id===chatId)?.peer||null;
         const {messages}=await api('/api/chats/'+chatId+'/messages');
         state.chatMessages[chatId]=messages;
@@ -1624,6 +1632,7 @@ async function openChatWith(peerId,projectId=null) {
 }
 function closeChat() {
     if(state.currentChatId)state.socket?.emit('chat:leave',{chatId:state.currentChatId});
+    stopChatFallback();
     state.currentChatId=null;state.chatPeer=null;
     document.getElementById('chatWindow')?.classList.add('hidden');
     document.getElementById('chatList')?.classList.remove('hidden');
