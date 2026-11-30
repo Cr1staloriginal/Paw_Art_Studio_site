@@ -2648,6 +2648,55 @@ app.patch('/api/admin/partner-payouts/:id',auth,adminOnly,(req,res)=>{
  res.json({ok:true});
 });
 
+// Lightweight health endpoint for uptime checks and deployment verification.
+app.get('/api/health', (req, res) => {
+  try {
+    db.prepare('SELECT 1 AS ok').get();
+    res.set('Cache-Control', 'no-store');
+    return res.json({
+      ok: true,
+      status: 'healthy',
+      uptime: Math.floor(process.uptime()),
+      timestamp: Date.now()
+    });
+  } catch (err) {
+    console.error('[Health] database check failed:', err.message);
+    return res.status(503).set('Cache-Control', 'no-store').json({
+      ok: false,
+      status: 'degraded',
+      error: 'DATABASE_UNAVAILABLE'
+    });
+  }
+});
+
+// Centralized Express error handling: malformed JSON, upload errors and
+// unexpected synchronous middleware failures return consistent JSON responses.
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+
+  let status = Number(err.status || err.statusCode) || 500;
+  if (err.code === 'LIMIT_FILE_SIZE' || err.code === 'LIMIT_FILE_COUNT') status = 413;
+  else if (err instanceof SyntaxError && Object.prototype.hasOwnProperty.call(err, 'body')) status = 400;
+  if (status < 400 || status > 599) status = 500;
+
+  console.error('[HTTP Error]', {
+    method: req.method,
+    path: req.path,
+    status,
+    code: err.code || null,
+    message: err.message || 'Unknown error'
+  });
+
+  const publicMessage = status >= 500
+    ? 'Внутренняя ошибка сервера. Попробуйте позже.'
+    : (status === 413 ? 'Файл или запрос слишком большой.' : (err.message || 'Некорректный запрос.'));
+
+  return res.status(status).json({
+    error: status >= 500 ? 'INTERNAL_SERVER_ERROR' : (err.code || 'BAD_REQUEST'),
+    message: publicMessage
+  });
+});
+
 // Explicit 404 handlers for unknown API endpoints and page URLs.
 app.use('/api', (req, res) => res.status(404).json({ error: 'API_ENDPOINT_NOT_FOUND', message: 'Такой API-маршрут не существует.' }));
 app.use((req, res) => {
