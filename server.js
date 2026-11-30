@@ -602,7 +602,7 @@ function auth(req, res, next) {
   try {
     const payload = jwt.verify(h.slice(7), JWT_SECRET);
     // Keep only fields used by authenticated routes; never load unrelated account data.
-    const user = db.prepare('SELECT id, name, email, password, role, avatar, is_root, referral_code, partner_id FROM users WHERE id = ?').get(payload.id);
+    const user = db.prepare('SELECT id, name, email, password, role, requested_role, balance, avatar, bio, is_root, email_verified, referral_code, partner_id, created_at FROM users WHERE id = ?').get(payload.id);
     if (!user) return res.status(401).json({ error: 'Не найден' });
     req.user = user;
     next();
