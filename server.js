@@ -74,10 +74,20 @@ const allowedOrigins = new Set([
   ...(process.env.CORS_ORIGINS || '').split(',').map(value => value.trim().replace(/\/$/, '')).filter(Boolean),
   ...(!IS_PROD ? ['http://localhost:3000', 'http://127.0.0.1:3000'] : []),
 ]);
+// Socket.IO must reject disallowed origins at the handshake layer.
 function checkOrigin(origin, callback) {
   if (!origin || allowedOrigins.has(origin)) return callback(null, true);
-  console.warn('[CORS] blocked origin:', origin);
+  console.warn('[Socket.IO CORS] blocked origin:', origin);
   return callback(new Error('Origin is not allowed by CORS'));
+}
+
+// Express CORS: deny browser access without throwing an application error.
+// The browser receives no Access-Control-Allow-Origin header and blocks the
+// response; API authorization remains responsible for protecting the endpoint.
+function checkHttpOrigin(origin, callback) {
+  if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+  console.warn('[HTTP CORS] blocked origin:', origin);
+  return callback(null, false);
 }
 const io = new SocketServer(server, {
   cors: { origin: checkOrigin, methods: ['GET', 'POST'], credentials: true },
@@ -523,7 +533,7 @@ if (contentCount === 0) {
 }
 
 app.set('trust proxy', 1);
-app.use(cors({ origin: checkOrigin, credentials: true }));
+app.use(cors({ origin: checkHttpOrigin, credentials: true }));
 const authRateBuckets = new Map();
 function authRateLimit({ windowMs = 15 * 60 * 1000, max = 8 } = {}) {
   return (req, res, next) => {
