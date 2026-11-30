@@ -60,8 +60,17 @@ if (process.env.YOOKASSA_SHOP_ID && process.env.YOOKASSA_SECRET_KEY) {
   console.log('⚠️ ЮKassa не настроена');
 }
 
+// Accept both www and non-www forms of the configured site origin.
+const configuredSiteOrigin = new URL(SITE_URL).origin;
+const configuredSiteUrl = new URL(configuredSiteOrigin);
+const alternateSiteUrl = new URL(configuredSiteOrigin);
+alternateSiteUrl.hostname = configuredSiteUrl.hostname.startsWith('www.')
+  ? configuredSiteUrl.hostname.slice(4)
+  : `www.${configuredSiteUrl.hostname}`;
+
 const allowedOrigins = new Set([
-  SITE_URL.replace(/\/$/, ''),
+  configuredSiteOrigin,
+  alternateSiteUrl.origin,
   ...(process.env.CORS_ORIGINS || '').split(',').map(value => value.trim().replace(/\/$/, '')).filter(Boolean),
   ...(!IS_PROD ? ['http://localhost:3000', 'http://127.0.0.1:3000'] : []),
 ]);
