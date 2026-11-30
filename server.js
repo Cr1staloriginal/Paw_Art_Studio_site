@@ -137,14 +137,22 @@ const deliveryStorage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, DELIVERY_DIR),
   filename: (req, file, cb) => cb(null, 'delivery_' + Date.now() + '_' + crypto.randomBytes(8).toString('hex') + path.extname(file.originalname).toLowerCase().slice(0,12)),
 });
+const MAX_DELIVERY_FILE_SIZE = 50 * 1024 * 1024;
+const MAX_DELIVERY_TOTAL_SIZE = 500 * 1024 * 1024;
+const MAX_DELIVERY_REQUEST_SIZE = 510 * 1024 * 1024; // multipart overhead allowance
+const DELIVERY_EXTENSIONS = new Set(['.png','.jpg','.jpeg','.gif','.webp','.avif','.zip','.7z','.rar','.pdf','.psd','.txt','.clip','.kra','.blend','.mp4','.mov','.webm']);
+const DELIVERY_MIME_TYPES = new Set(['image/png','image/jpeg','image/gif','image/webp','image/avif','application/zip','application/x-zip-compressed','application/x-7z-compressed','application/x-rar-compressed','application/vnd.rar','application/pdf','application/octet-stream','text/plain','application/vnd.adobe.photoshop','application/x-photoshop','video/mp4','video/quicktime','video/webm']);
 const deliveryUpload = multer({
-  storage: deliveryStorage, limits: { fileSize: 50 * 1024 * 1024, files: 10 },
+  storage: deliveryStorage,
+  limits: { fileSize: MAX_DELIVERY_FILE_SIZE, files: 10 },
   fileFilter: (req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
-    const exts = new Set(['.png','.jpg','.jpeg','.gif','.webp','.avif','.zip','.7z','.rar','.pdf','.psd','.txt','.clip','.kra','.blend','.mp4','.mov','.webm']);
-    const types = new Set(['image/png','image/jpeg','image/gif','image/webp','image/avif','application/zip','application/x-zip-compressed','application/x-7z-compressed','application/x-rar-compressed','application/vnd.rar','application/pdf','application/octet-stream','text/plain','application/vnd.adobe.photoshop','application/x-photoshop','video/mp4','video/quicktime','video/webm']);
-    if (exts.has(ext) || types.has(file.mimetype)) return cb(null,true);
-    cb(new Error('Этот тип файла не поддерживается'));
+    const mime = String(file.mimetype || '').toLowerCase();
+    // Require an allowed extension as well as a recognized MIME type.
+    // application/octet-stream is retained for creative-app formats whose
+    // browsers do not provide a specific MIME type.
+    if (DELIVERY_EXTENSIONS.has(ext) && DELIVERY_MIME_TYPES.has(mime)) return cb(null, true);
+    cb(new Error('Тип или расширение файла не поддерживается'));
   }
 });
 
@@ -533,21 +541,39 @@ if (contentCount === 0) {
 }
 
 app.set('trust proxy', 1);
+// Baseline security headers; HSTS is emitted only when served over production HTTPS.
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (IS_PROD) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  next();
+});
 app.use(cors({ origin: checkHttpOrigin, credentials: true }));
 const authRateBuckets = new Map();
+const MAX_AUTH_RATE_BUCKETS = 10000;
 function authRateLimit({ windowMs = 15 * 60 * 1000, max = 8 } = {}) {
   return (req, res, next) => {
     const now = Date.now();
     const key = String(req.ip || req.socket.remoteAddress || 'unknown') + ':' + req.path;
     let bucket = authRateBuckets.get(key);
     if (!bucket || now >= bucket.resetAt) {
+      // Bound memory use even when requests arrive from many distinct IPs.
+      if (!bucket && authRateBuckets.size >= MAX_AUTH_RATE_BUCKETS) {
+        for (const [bucketKey, value] of authRateBuckets) {
+          if (now >= value.resetAt) authRateBuckets.delete(bucketKey);
+        }
+        while (authRateBuckets.size >= MAX_AUTH_RATE_BUCKETS) {
+          const oldestKey = authRateBuckets.keys().next().value;
+          if (oldestKey === undefined) break;
+          authRateBuckets.delete(oldestKey);
+        }
+      }
       bucket = { count: 0, resetAt: now + windowMs };
       authRateBuckets.set(key, bucket);
     }
     bucket.count += 1;
-    if (authRateBuckets.size > 10000) {
-      for (const [bucketKey, value] of authRateBuckets) if (now >= value.resetAt) authRateBuckets.delete(bucketKey);
-    }
     res.setHeader('RateLimit-Limit', String(max));
     res.setHeader('RateLimit-Remaining', String(Math.max(0, max - bucket.count)));
     if (bucket.count > max) {
@@ -575,7 +601,8 @@ function auth(req, res, next) {
   if (!h || !h.startsWith('Bearer ')) return res.status(401).json({ error: 'Требуется авторизация' });
   try {
     const payload = jwt.verify(h.slice(7), JWT_SECRET);
-    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(payload.id);
+    // Keep only fields used by authenticated routes; never load unrelated account data.
+    const user = db.prepare('SELECT id, name, email, password, role, avatar, is_root, referral_code, partner_id FROM users WHERE id = ?').get(payload.id);
     if (!user) return res.status(401).json({ error: 'Не найден' });
     req.user = user;
     next();
@@ -1933,9 +1960,28 @@ app.post('/api/projects/:id/deliveries',auth,(req,res)=>{
   const privileged=['admin','manager'].includes(req.user.role)||Number(req.user.is_root)===1;
   if(!privileged&&(req.user.role!=='executor'||Number(p.executor_id)!==Number(req.user.id)))return res.status(403).json({error:'Только назначенный исполнитель может сдать работу'});
   if(!['in_progress','review'].includes(p.status))return res.status(409).json({error:'Заказ не находится в работе'});
+  const declaredLength = Number(req.headers['content-length'] || 0);
+  if (declaredLength > MAX_DELIVERY_REQUEST_SIZE) {
+    return res.status(413).json({error:'Размер запроса превышает 510 МБ'});
+  }
   deliveryUpload.array('files',10)(req,res,err=>{
-    if(err){for(const f of req.files||[])if(f.path)fs.unlink(f.path,()=>{});return res.status(err.code==='LIMIT_FILE_SIZE'?413:400).json({error:err.code==='LIMIT_FILE_SIZE'?'Максимальный размер файла — 50 МБ':err.message||'Ошибка загрузки'});}
+    if(err){
+      for(const f of req.files||[])if(f.path)fs.unlink(f.path,()=>{});
+      const tooLarge = err.code === 'LIMIT_FILE_SIZE' || err.code === 'LIMIT_FILE_COUNT';
+      return res.status(tooLarge ? 413 : 400).json({
+        error: err.code === 'LIMIT_FILE_SIZE'
+          ? 'Максимальный размер одного файла — 50 МБ'
+          : err.code === 'LIMIT_FILE_COUNT'
+            ? 'Можно прикрепить не более 10 файлов'
+            : err.message || 'Ошибка загрузки'
+      });
+    }
     if(!req.files?.length)return res.status(400).json({error:'Прикрепите файлы результата'});
+    const totalSize = req.files.reduce((sum,file)=>sum+Number(file.size||0),0);
+    if (totalSize > MAX_DELIVERY_TOTAL_SIZE) {
+      for(const f of req.files)if(f.path)fs.unlink(f.path,()=>{});
+      return res.status(413).json({error:'Общий размер файлов не должен превышать 500 МБ'});
+    }
     try{
       const now=Date.now(),note=String(req.body?.note||'').trim().slice(0,2000);
       const version=db.transaction(()=>{
@@ -2436,6 +2482,15 @@ io.use((socket, next) => {
 
 io.on('connection', (socket) => {
   const uid = Number(socket.data.user.id);
+  const socketEventWindows = new Map();
+  const allowSocketEvent = (eventName, max, windowMs = 10000) => {
+    const now = Date.now();
+    const recent = (socketEventWindows.get(eventName) || []).filter(ts => now - ts < windowMs);
+    if (recent.length >= max) return false;
+    recent.push(now);
+    socketEventWindows.set(eventName, recent);
+    return true;
+  };
   socket.on('chat:join', ({ chatId } = {}) => {
     const id = Number(chatId);
     if (!Number.isSafeInteger(id) || id <= 0) return;
@@ -2447,6 +2502,10 @@ io.on('connection', (socket) => {
     if (Number.isSafeInteger(id) && id > 0) socket.leave('chat:' + id);
   });
   socket.on('chat:send', ({ chatId, text } = {}) => {
+    if (!allowSocketEvent('chat:send', 8)) {
+      socket.emit('chat:error', { message: 'Слишком часто отправляете сообщения. Подождите немного.' });
+      return;
+    }
     const id = Number(chatId);
     const cleanText = String(text || '').trim().slice(0, 2000);
     if (!Number.isSafeInteger(id) || id <= 0 || !cleanText) return;
@@ -2468,6 +2527,7 @@ io.on('connection', (socket) => {
     }
   });
   socket.on('chat:typing', ({ chatId } = {}) => {
+    if (!allowSocketEvent('chat:typing', 20)) return;
     const id = Number(chatId);
     if (!Number.isSafeInteger(id) || id <= 0) return;
     const chat = getAllowedProjectChat(id);
