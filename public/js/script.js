@@ -2256,7 +2256,7 @@ function renderPartnerAdmin(){
 }
 async function loadPublicPartners(){
  const box=document.getElementById('partnersGrid');if(!box)return;
- try{const d=await fetch('/api/partners').then(r=>r.json());box.innerHTML=(d.partners||[]).map(p=>'<article class="service-card visible" style="opacity:1;transform:none"><div class="service-icon"><i class="fas fa-handshake"></i></div><h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(p.description||'Официальный партнёр Paw Art Studio')+'</p>'+(p.discordUrl?'<a class="btn btn-outline" href="'+escapeHtml(p.discordUrl)+'" target="_blank" rel="noopener">Перейти на сервер ↗</a>':'')+
+ try{const d=await fetch('/api/partners').then(r=>r.json());box.innerHTML=(d.partners||[]).map(p=>'<article class="service-card visible" style="opacity:1;transform:none"><div class="service-icon"><i class="fas fa-handshake"></i></div><h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(p.description||'Официальный партнёр Paw Art Studio')+'</p>'+
  (p.contests||[]).map(c=>'<p class="wd-date">🎉 '+escapeHtml(c.title)+' · '+escapeHtml(c.prize||'Совместный конкурс')+'</p>').join('')+
  (p.ads||[]).map(a=>'<p class="wd-date">📢 <a href="'+escapeHtml(a.target_url)+'" target="_blank" rel="noopener">'+escapeHtml(a.title)+'</a></p>').join('')+'</article>').join('')||'<p class="empty-state small">Скоро здесь появятся наши партнёры.</p>';}
  catch(e){box.textContent='Не удалось загрузить партнёров.';}
