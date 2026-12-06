@@ -1276,35 +1276,44 @@ app.post('/api/wallet/deposit', auth, (req, res) => {
 });
 
 app.post('/api/wallet/withdraw', auth, (req, res) => {
-  if (req.user.role !== 'executor')
+  const userId = Number(req.user?.id);
+  const user = db.prepare('SELECT id, role FROM users WHERE id = ?').get(userId);
+  if (!user || user.role !== 'executor')
     return res.status(403).json({ error: 'Вывод средств доступен только исполнителям заказов' });
 
   const { amount, cardNumber } = req.body || {};
   const numericAmount = Number(amount);
-  const k = Math.round(numericAmount * 100);
-  if (!Number.isFinite(numericAmount) || !k || k <= 0) return res.status(400).json({ error: 'Некорректная сумма' });
-  if (k < 100) return res.status(400).json({ error: 'Минимум 1 ₽' });
-
+  if (!Number.isFinite(numericAmount) || numericAmount < 1 || Math.round(numericAmount * 100) !== numericAmount * 100)
+    return res.status(400).json({ error: 'Укажите сумму не менее 1 ₽ с точностью до копеек' });
+  const amountKopecks = Math.round(numericAmount * 100);
   const cleanCard = String(cardNumber || '').replace(/[\s-]/g, '');
   if (!/^\d{16,19}$/.test(cleanCard))
     return res.status(400).json({ error: 'Укажите корректный номер карты (16–19 цифр)' });
 
-  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-  if (!user || user.balance < k) return res.status(400).json({ error: 'Недостаточно средств' });
-
-  // Средства резервируются списанием при создании заявки; отказ вернёт их на баланс.
-  const now = Date.now();
-  const tx = db.transaction(() => {
-    db.prepare('UPDATE users SET balance = balance - ? WHERE id = ?').run(k, user.id);
-    const info = db.prepare(`INSERT INTO withdrawals (user_id, amount, status, card_number, created_at)
-                             VALUES (?, ?, 'pending', ?, ?)`).run(user.id, k, cleanCard, now);
-    return info.lastInsertRowid;
-  });
-
-  const wdId = tx();
-  const withdrawal = db.prepare('SELECT * FROM withdrawals WHERE id = ?').get(wdId);
-  const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
-  res.json({ withdrawal: withdrawalRow(withdrawal), user: publicUser(updated) });
+  // Списание и создание заявки выполняются атомарно: параллельные запросы
+  // не смогут зарезервировать одну и ту же сумму несколько раз.
+  try {
+    const createWithdrawal = db.transaction(() => {
+      const debit = db.prepare("UPDATE users SET balance = balance - ? WHERE id = ? AND role = 'executor' AND balance >= ?")
+        .run(amountKopecks, userId, amountKopecks);
+      if (debit.changes !== 1) {
+        const error = new Error('Недостаточно средств или аккаунт больше не имеет права на вывод');
+        error.status = 400;
+        throw error;
+      }
+      const info = db.prepare("INSERT INTO withdrawals (user_id, amount, status, card_number, created_at) VALUES (?, ?, 'pending', ?, ?)")
+        .run(userId, amountKopecks, cleanCard, Date.now());
+      return info.lastInsertRowid;
+    });
+    const wdId = createWithdrawal();
+    const withdrawal = db.prepare('SELECT * FROM withdrawals WHERE id = ?').get(wdId);
+    const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+    return res.json({ withdrawal: withdrawalRow(withdrawal), user: publicUser(updated) });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    console.error('[wallet/withdraw] Ошибка создания заявки:', error);
+    return res.status(500).json({ error: 'Не удалось создать заявку на вывод. Попробуйте позже.' });
+  }
 });
 
 app.get('/api/wallet/withdrawals', auth, (req, res) => {
@@ -1745,43 +1754,65 @@ app.get('/api/admin/withdrawals', auth, adminOnly, (req, res) => {
 });
 
 app.post('/api/admin/withdrawals/:id/approve', auth, adminOnly, (req, res) => {
-  const { adminComment } = req.body || {};
-  const wd = db.prepare('SELECT * FROM withdrawals WHERE id = ?').get(req.params.id);
-  if (!wd) return res.status(404).json({ error: 'Заявка не найдена' });
-  if (wd.status !== 'pending') return res.status(400).json({ error: 'Заявка уже обработана' });
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Некорректный номер заявки' });
+  const adminComment = String(req.body?.adminComment || '').trim().slice(0, 1000);
 
-  // Подтверждать следует только после фактического ручного перевода денег.
-  const tx = db.transaction(() => {
-    db.prepare(`INSERT INTO transactions (user_id, title, amount, type, created_at)
-                VALUES (?, 'Вывод средств', ?, 'out', ?)`).run(wd.user_id, wd.amount, Date.now());
-    db.prepare(`UPDATE withdrawals SET status = 'approved', admin_comment = ?,
-                reviewed_at = ?, reviewed_by = ? WHERE id = ? AND status = 'pending'`)
-      .run(adminComment || 'Перевод выполнен вручную', Date.now(), req.user.id, wd.id);
-  });
-  tx();
-
-  const updated = db.prepare('SELECT * FROM withdrawals WHERE id = ?').get(wd.id);
-  res.json({ withdrawal: withdrawalRow(updated) });
+  // Статус меняется первым внутри транзакции: повторное подтверждение не создаст дубль.
+  try {
+    const approve = db.transaction(() => {
+      const result = db.prepare("UPDATE withdrawals SET status = 'approved', admin_comment = ?, reviewed_at = ?, reviewed_by = ? WHERE id = ? AND status = 'pending'")
+        .run(adminComment || 'Перевод выполнен вручную', Date.now(), req.user.id, id);
+      if (result.changes !== 1) {
+        const exists = db.prepare('SELECT id FROM withdrawals WHERE id = ?').get(id);
+        const error = new Error(exists ? 'Заявка уже обработана' : 'Заявка не найдена');
+        error.status = exists ? 409 : 404;
+        throw error;
+      }
+      const wd = db.prepare('SELECT user_id, amount FROM withdrawals WHERE id = ?').get(id);
+      db.prepare("INSERT INTO transactions (user_id, title, amount, type, created_at) VALUES (?, 'Вывод средств', ?, 'out', ?)")
+        .run(wd.user_id, wd.amount, Date.now());
+    });
+    approve();
+    const updated = db.prepare('SELECT * FROM withdrawals WHERE id = ?').get(id);
+    return res.json({ withdrawal: withdrawalRow(updated) });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    console.error('[admin/withdrawals/approve] Ошибка:', error);
+    return res.status(500).json({ error: 'Не удалось подтвердить выплату' });
+  }
 });
 
 app.post('/api/admin/withdrawals/:id/reject', auth, adminOnly, (req, res) => {
-  const { adminComment } = req.body || {};
-  const wd = db.prepare('SELECT * FROM withdrawals WHERE id = ?').get(req.params.id);
-  if (!wd) return res.status(404).json({ error: 'Заявка не найдена' });
-  if (wd.status !== 'pending') return res.status(400).json({ error: 'Заявка уже обработана' });
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Некорректный номер заявки' });
+  const adminComment = String(req.body?.adminComment || '').trim().slice(0, 1000);
 
-  const tx = db.transaction(() => {
-    db.prepare('UPDATE users SET balance = balance + ? WHERE id = ?').run(wd.amount, wd.user_id);
-    db.prepare(`INSERT INTO transactions (user_id, title, amount, type, created_at)
-                VALUES (?, 'Возврат по заявке на вывод', ?, 'in', ?)`).run(wd.user_id, wd.amount, Date.now());
-    db.prepare(`UPDATE withdrawals SET status = 'rejected', admin_comment = ?,
-                reviewed_at = ?, reviewed_by = ? WHERE id = ?`)
-      .run(adminComment || 'Отклонено', Date.now(), req.user.id, wd.id);
-  });
-  tx();
-
-  const updated = db.prepare('SELECT * FROM withdrawals WHERE id = ?').get(wd.id);
-  res.json({ withdrawal: withdrawalRow(updated) });
+  // Возврат средств и отклонение заявки выполняются атомарно.
+  try {
+    const reject = db.transaction(() => {
+      const result = db.prepare("UPDATE withdrawals SET status = 'rejected', admin_comment = ?, reviewed_at = ?, reviewed_by = ? WHERE id = ? AND status = 'pending'")
+        .run(adminComment || 'Отклонено', Date.now(), req.user.id, id);
+      if (result.changes !== 1) {
+        const exists = db.prepare('SELECT id FROM withdrawals WHERE id = ?').get(id);
+        const error = new Error(exists ? 'Заявка уже обработана' : 'Заявка не найдена');
+        error.status = exists ? 409 : 404;
+        throw error;
+      }
+      const wd = db.prepare('SELECT user_id, amount FROM withdrawals WHERE id = ?').get(id);
+      const refund = db.prepare('UPDATE users SET balance = balance + ? WHERE id = ?').run(wd.amount, wd.user_id);
+      if (refund.changes !== 1) throw new Error('Не удалось вернуть средства: аккаунт не найден');
+      db.prepare("INSERT INTO transactions (user_id, title, amount, type, created_at) VALUES (?, 'Возврат по заявке на вывод', ?, 'in', ?)")
+        .run(wd.user_id, wd.amount, Date.now());
+    });
+    reject();
+    const updated = db.prepare('SELECT * FROM withdrawals WHERE id = ?').get(id);
+    return res.json({ withdrawal: withdrawalRow(updated) });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    console.error('[admin/withdrawals/reject] Ошибка:', error);
+    return res.status(500).json({ error: 'Не удалось отклонить заявку и вернуть средства' });
+  }
 });
 
 /* ==================== ROLE ==================== */
