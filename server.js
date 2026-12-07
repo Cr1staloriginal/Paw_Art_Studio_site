@@ -358,6 +358,46 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_ref_code ON referral_clicks(referral_code, created_at DESC);
 `);
 
+
+// PAS Analytics: обезличенные сессии и события посетителей.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS analytics_sessions (
+    id TEXT PRIMARY KEY,
+    visitor_id TEXT NOT NULL,
+    started_at INTEGER NOT NULL,
+    last_seen_at INTEGER NOT NULL,
+    ended_at INTEGER,
+    page_views INTEGER NOT NULL DEFAULT 0,
+    device_type TEXT NOT NULL DEFAULT 'unknown',
+    browser TEXT NOT NULL DEFAULT 'unknown',
+    os TEXT NOT NULL DEFAULT 'unknown',
+    screen TEXT,
+    referrer_host TEXT,
+    landing_path TEXT,
+    utm_source TEXT,
+    utm_medium TEXT,
+    utm_campaign TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_analytics_sessions_started ON analytics_sessions(started_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_analytics_sessions_visitor ON analytics_sessions(visitor_id, started_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_analytics_sessions_referrer ON analytics_sessions(referrer_host, started_at DESC);
+  CREATE TABLE IF NOT EXISTS analytics_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    visitor_id TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    event_name TEXT,
+    page_path TEXT,
+    target TEXT,
+    created_at INTEGER NOT NULL,
+    metadata TEXT,
+    FOREIGN KEY(session_id) REFERENCES analytics_sessions(id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_analytics_events_session ON analytics_events(session_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_analytics_events_created ON analytics_events(created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_analytics_events_type ON analytics_events(event_type, created_at DESC);
+`);
+
 function safeAddColumn(table, column, definition) {
   try {
     const cols = db.prepare(`PRAGMA table_info(${table})`).all();
@@ -615,6 +655,93 @@ function adminOnly(req, res, next) {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Нужны права админа' });
   next();
 }
+
+ 
+// Сбор аналитики принимает только ограниченный набор обезличенных полей.
+app.post('/api/analytics/collect', (req, res) => {
+  try {
+    const body = req.body || {};
+    const sessionId = String(body.sessionId || '').slice(0, 80);
+    const visitorId = String(body.visitorId || '').slice(0, 80);
+    const type = String(body.type || '').slice(0, 32);
+    if (!/^[a-zA-Z0-9_-]{12,80}$/.test(sessionId) ||
+        !/^[a-zA-Z0-9_-]{12,80}$/.test(visitorId) ||
+        !['pageview','click','heartbeat','conversion'].includes(type)) {
+      return res.status(400).json({ error: 'Некорректное событие аналитики' });
+    }
+    const now = Date.now();
+    const clean = (value, max = 180) => String(value || '').replace(/[<>]/g, '').slice(0, max);
+    const pathValue = clean(body.path || '/', 300);
+    const metadata = body.metadata && typeof body.metadata === 'object'
+      ? JSON.stringify(body.metadata).slice(0, 1200) : null;
+    const existing = db.prepare('SELECT id FROM analytics_sessions WHERE id=?').get(sessionId);
+    if (!existing) {
+      db.prepare(`INSERT INTO analytics_sessions
+        (id,visitor_id,started_at,last_seen_at,device_type,browser,os,screen,referrer_host,landing_path,utm_source,utm_medium,utm_campaign)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+          sessionId, visitorId, now, now,
+          clean(body.deviceType || 'unknown', 24), clean(body.browser || 'unknown', 60),
+          clean(body.os || 'unknown', 60), clean(body.screen || '', 32),
+          clean(body.referrerHost || '', 120), pathValue,
+          clean(body.utmSource || '', 100), clean(body.utmMedium || '', 100), clean(body.utmCampaign || '', 100)
+        );
+    } else {
+      db.prepare('UPDATE analytics_sessions SET last_seen_at=?, ended_at=NULL WHERE id=?').run(now, sessionId);
+    }
+    if (type === 'pageview') db.prepare('UPDATE analytics_sessions SET page_views=page_views+1 WHERE id=?').run(sessionId);
+    if (type !== 'heartbeat') {
+      const allowedTypes = new Set(['pageview','click','conversion']);
+      db.prepare(`INSERT INTO analytics_events(session_id,visitor_id,event_type,event_name,page_path,target,created_at,metadata)
+        VALUES(?,?,?,?,?,?,?,?)`).run(
+          sessionId, visitorId, type, clean(body.name || type, 80), pathValue,
+          clean(body.target || '', 120), now, metadata
+        );
+    }
+    res.set('Cache-Control','no-store').json({ ok: true });
+  } catch (error) {
+    console.error('[Analytics collect]', error.message);
+    res.status(500).json({ error: 'Не удалось сохранить событие' });
+  }
+});
+
+app.get('/api/admin/analytics/overview', auth, adminOnly, (req, res) => {
+  const now = Date.now();
+  const from = Math.max(0, Number(req.query.from) || now - 30*86400000);
+  const to = Math.min(now + 86400000, Number(req.query.to) || now);
+  const sessions = db.prepare('SELECT COUNT(*) n FROM analytics_sessions WHERE started_at BETWEEN ? AND ?').get(from,to).n;
+  const visitors = db.prepare('SELECT COUNT(DISTINCT visitor_id) n FROM analytics_sessions WHERE started_at BETWEEN ? AND ?').get(from,to).n;
+  const pageViews = db.prepare(`SELECT COUNT(*) n FROM analytics_events WHERE event_type='pageview' AND created_at BETWEEN ? AND ?`).get(from,to).n;
+  const conversions = db.prepare(`SELECT COUNT(*) n FROM analytics_events WHERE event_type='conversion' AND created_at BETWEEN ? AND ?`).get(from,to).n;
+  const active = db.prepare('SELECT COUNT(*) n FROM analytics_sessions WHERE last_seen_at>=?').get(now-5*60000).n;
+  const avgDuration = db.prepare('SELECT AVG(MIN(last_seen_at-started_at,86400000)) n FROM analytics_sessions WHERE started_at BETWEEN ? AND ?').get(from,to).n || 0;
+  const devices = db.prepare('SELECT device_type label,COUNT(*) value FROM analytics_sessions WHERE started_at BETWEEN ? AND ? GROUP BY device_type ORDER BY value DESC').all(from,to);
+  const sources = db.prepare(`SELECT COALESCE(NULLIF(utm_source,''),NULLIF(referrer_host,''),'Прямой заход') label,COUNT(*) value
+    FROM analytics_sessions WHERE started_at BETWEEN ? AND ? GROUP BY label ORDER BY value DESC LIMIT 15`).all(from,to);
+  const pages = db.prepare(`SELECT page_path label,COUNT(*) value FROM analytics_events WHERE event_type='pageview' AND created_at BETWEEN ? AND ? GROUP BY page_path ORDER BY value DESC LIMIT 15`).all(from,to);
+  const clicks = db.prepare(`SELECT COALESCE(NULLIF(target,''),NULLIF(event_name,''),'Элемент') label,COUNT(*) value
+    FROM analytics_events WHERE event_type='click' AND created_at BETWEEN ? AND ? GROUP BY label ORDER BY value DESC LIMIT 20`).all(from,to);
+  const conversionActions = db.prepare(`SELECT COALESCE(NULLIF(event_name,''),'Действие') label,COUNT(*) value
+    FROM analytics_events WHERE event_type='conversion' AND created_at BETWEEN ? AND ? GROUP BY label ORDER BY value DESC LIMIT 20`).all(from,to);
+  const timeline = db.prepare(`SELECT strftime('%Y-%m-%d',started_at/1000,'unixepoch') day,COUNT(*) sessions
+    FROM analytics_sessions WHERE started_at BETWEEN ? AND ? GROUP BY day ORDER BY day`).all(from,to);
+  res.set('Cache-Control','no-store').json({period:{from,to},totals:{sessions:Number(sessions),visitors:Number(visitors),pageViews:Number(pageViews),conversions:Number(conversions),active:Number(active),avgDurationMs:Math.round(avgDuration)},devices,sources,pages,clicks,conversionActions,timeline});
+});
+
+app.get('/api/admin/analytics/sessions', auth, adminOnly, (req, res) => {
+  const limit = Math.max(1,Math.min(100,Number(req.query.limit)||50));
+  const offset = Math.max(0,Number(req.query.offset)||0);
+  const rows = db.prepare(`SELECT id,visitor_id,started_at,last_seen_at,ended_at,page_views,device_type,browser,os,screen,referrer_host,landing_path,utm_source,utm_medium,utm_campaign
+    FROM analytics_sessions ORDER BY started_at DESC LIMIT ? OFFSET ?`).all(limit,offset);
+  res.set('Cache-Control','no-store').json({sessions:rows});
+});
+
+app.get('/api/admin/analytics/sessions/:id', auth, adminOnly, (req, res) => {
+  const row = db.prepare('SELECT * FROM analytics_sessions WHERE id=?').get(String(req.params.id).slice(0,80));
+  if (!row) return res.status(404).json({error:'Сессия не найдена'});
+  const events = db.prepare(`SELECT event_type,event_name,page_path,target,created_at,metadata
+    FROM analytics_events WHERE session_id=? ORDER BY created_at ASC LIMIT 500`).all(row.id);
+  res.set('Cache-Control','no-store').json({session:row,events});
+});
 
 function siteEditorOnly(req, res, next) {
   if (!['admin', 'manager'].includes(req.user?.role))
