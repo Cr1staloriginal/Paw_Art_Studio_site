@@ -1683,7 +1683,7 @@ async function openAdminPanel() { if (!state.user || state.user.role !== 'admin'
 function closeAdminPanel() { document.getElementById('adminModal').classList.remove('open'); if (!isAnyModalOpen()) document.body.style.overflow = ''; }
 function switchAdminTab(tab) {
  document.querySelectorAll('.admin-tab').forEach(t=>t.classList.toggle('active',t.dataset.atab===tab));
- const ids={dashboard:'adminDashboard',withdrawals:'adminWithdrawals',requests:'adminRequests',users:'adminUsers',partners:'adminPartners'};
+ const ids={dashboard:'adminDashboard',withdrawals:'adminWithdrawals',requests:'adminRequests',users:'adminUsers',partners:'adminPartners',analytics:'adminAnalytics'};
  Object.entries(ids).forEach(([key,id])=>document.getElementById(id)?.classList.toggle('hidden',key!==tab));
  if(tab==='partners')loadPartnerAdmin();
 }
