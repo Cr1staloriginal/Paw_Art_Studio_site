@@ -63,6 +63,7 @@
       localStorage.setItem(CONSENT_KEY, allow ? 'yes' : 'no');
       if (!allow) { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(SESSION_KEY + ':time'); }
       button.textContent = allow ? 'Аналитика включена' : 'Аналитика отключена';
+      if (allow) start();
     });
     document.body.appendChild(button);
   };
@@ -107,8 +108,12 @@
     window.addEventListener('popstate',()=>{if(location.pathname!==lastPage){lastPage=location.pathname;send('pageview');}});
   };
   if (localStorage.getItem(CONSENT_KEY)==='yes') start();
-  else if (!localStorage.getItem(CONSENT_KEY)) {
-    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',showConsent,{once:true});
-    else showConsent();
+  else {
+    if (!localStorage.getItem(CONSENT_KEY)) {
+      if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',showConsent,{once:true});
+      else showConsent();
+    }
+    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',addPrivacyControl,{once:true});
+    else addPrivacyControl();
   }
 })();
