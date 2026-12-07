@@ -584,7 +584,8 @@ app.set('trust proxy', 1);
 // Baseline security headers; HSTS is emitted only when served over production HTTPS.
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
+  // Страница аналитики встраивается только в админ-панель этого же сайта.
+  res.setHeader('X-Frame-Options', req.path === '/analytics.html' ? 'SAMEORIGIN' : 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   if (IS_PROD) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
