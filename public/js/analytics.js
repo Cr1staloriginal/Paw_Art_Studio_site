@@ -86,7 +86,8 @@
       if(choice==='yes') start();
     });
   };
-  // Сбор включается только после явного согласия посетителя.\n  const start = () => {
+  // Сбор включается только после явного согласия посетителя.
+  const start = () => {
     if (localStorage.getItem(CONSENT_KEY) !== 'yes') return;
     send('pageview');
     lastPage = location.pathname;
