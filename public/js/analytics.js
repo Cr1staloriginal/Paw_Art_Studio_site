@@ -81,7 +81,7 @@
       if (!choice) return;
       localStorage.setItem(CONSENT_KEY,choice);
       box.remove();
-      if(choice==='yes') start();
+      addPrivacyControl();\n      if(choice==='yes') start();
     });
   };
   const start = () => {
