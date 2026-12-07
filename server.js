@@ -711,6 +711,7 @@ app.get('/api/admin/analytics/overview', auth, adminOnly, (req, res) => {
   const sessions = db.prepare('SELECT COUNT(*) n FROM analytics_sessions WHERE started_at BETWEEN ? AND ?').get(from,to).n;
   const visitors = db.prepare('SELECT COUNT(DISTINCT visitor_id) n FROM analytics_sessions WHERE started_at BETWEEN ? AND ?').get(from,to).n;
   const pageViews = db.prepare(`SELECT COUNT(*) n FROM analytics_events WHERE event_type='pageview' AND created_at BETWEEN ? AND ?`).get(from,to).n;
+  const conversions = db.prepare(`SELECT COUNT(*) n FROM analytics_events WHERE event_type='conversion' AND created_at BETWEEN ? AND ?`).get(from,to).n;
   const active = db.prepare('SELECT COUNT(*) n FROM analytics_sessions WHERE last_seen_at>=?').get(now-5*60000).n;
   const avgDuration = db.prepare('SELECT AVG(MIN(last_seen_at-started_at,86400000)) n FROM analytics_sessions WHERE started_at BETWEEN ? AND ?').get(from,to).n || 0;
   const devices = db.prepare('SELECT device_type label,COUNT(*) value FROM analytics_sessions WHERE started_at BETWEEN ? AND ? GROUP BY device_type ORDER BY value DESC').all(from,to);
@@ -719,9 +720,11 @@ app.get('/api/admin/analytics/overview', auth, adminOnly, (req, res) => {
   const pages = db.prepare(`SELECT page_path label,COUNT(*) value FROM analytics_events WHERE event_type='pageview' AND created_at BETWEEN ? AND ? GROUP BY page_path ORDER BY value DESC LIMIT 15`).all(from,to);
   const clicks = db.prepare(`SELECT COALESCE(NULLIF(target,''),NULLIF(event_name,''),'Элемент') label,COUNT(*) value
     FROM analytics_events WHERE event_type='click' AND created_at BETWEEN ? AND ? GROUP BY label ORDER BY value DESC LIMIT 20`).all(from,to);
+  const conversionActions = db.prepare(`SELECT COALESCE(NULLIF(event_name,''),'Действие') label,COUNT(*) value
+    FROM analytics_events WHERE event_type='conversion' AND created_at BETWEEN ? AND ? GROUP BY label ORDER BY value DESC LIMIT 20`).all(from,to);
   const timeline = db.prepare(`SELECT strftime('%Y-%m-%d',started_at/1000,'unixepoch') day,COUNT(*) sessions
     FROM analytics_sessions WHERE started_at BETWEEN ? AND ? GROUP BY day ORDER BY day`).all(from,to);
-  res.set('Cache-Control','no-store').json({period:{from,to},totals:{sessions:Number(sessions),visitors:Number(visitors),pageViews:Number(pageViews),active:Number(active),avgDurationMs:Math.round(avgDuration)},devices,sources,pages,clicks,timeline});
+  res.set('Cache-Control','no-store').json({period:{from,to},totals:{sessions:Number(sessions),visitors:Number(visitors),pageViews:Number(pageViews),conversions:Number(conversions),active:Number(active),avgDurationMs:Math.round(avgDuration)},devices,sources,pages,clicks,conversionActions,timeline});
 });
 
 app.get('/api/admin/analytics/sessions', auth, adminOnly, (req, res) => {
