@@ -51,6 +51,21 @@
       navigator.sendBeacon('/api/analytics/collect', new Blob([body], {type:'application/json'}));
     } else fetch('/api/analytics/collect', {method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true}).catch(()=>{});
   };
+  const addPrivacyControl = () => {
+    if (document.getElementById('pasAnalyticsPrivacy')) return;
+    const button = document.createElement('button');
+    button.id = 'pasAnalyticsPrivacy';
+    button.type = 'button';
+    button.textContent = 'Настройки аналитики';
+    button.style.cssText = 'position:fixed;z-index:2147482000;left:12px;bottom:12px;padding:7px 10px;border:1px solid #55415f;border-radius:10px;background:#17101d;color:#d4c7da;font:12px system-ui;cursor:pointer;opacity:.82';
+    button.addEventListener('click', () => {
+      const allow = window.confirm('Разрешить обезличенную аналитику посещений? Нажмите «Отмена», чтобы отключить сбор.');
+      localStorage.setItem(CONSENT_KEY, allow ? 'yes' : 'no');
+      if (!allow) { sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(SESSION_KEY + ':time'); }
+      button.textContent = allow ? 'Аналитика включена' : 'Аналитика отключена';
+    });
+    document.body.appendChild(button);
+  };
   const showConsent = () => {
     if (localStorage.getItem(CONSENT_KEY)) return;
     const box = document.createElement('aside');
@@ -76,7 +91,7 @@
     document.addEventListener('click', e => {
       const el = e.target.closest('a,button,[role="button"],[data-analytics]');
       if (!el || el.closest('#pasAnalyticsConsent') || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
-      const label = (el.getAttribute('data-analytics') || el.getAttribute('aria-label') || el.id || el.getAttribute('href') || el.tagName).slice(0,100);
+      const label = (el.getAttribute('data-analytics') || el.getAttribute('aria-label') || el.id || (el.getAttribute('href') ? (() => { try { return new URL(el.getAttribute('href'), location.href).pathname; } catch { return el.tagName; } })() : el.tagName)).slice(0,100);
       send('click',{name:'click',target:label});
     }, true);
     document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible') lastActivity=Date.now(); });
