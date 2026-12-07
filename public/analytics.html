@@ -23,7 +23,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <div class="panel"><h2>Источники переходов</h2><div class="scroll"><table><thead><tr><th>Источник</th><th>Сессии</th><th></th></tr></thead><tbody id="sources"></tbody></table></div></div>
 <div class="panel"><h2>Устройства</h2><div class="scroll"><table><thead><tr><th>Тип</th><th>Сессии</th><th></th></tr></thead><tbody id="devices"></tbody></table></div></div>
 <div class="panel"><h2>Популярные страницы</h2><div class="scroll"><table><thead><tr><th>Страница</th><th>Просмотры</th></tr></thead><tbody id="pages"></tbody></table></div></div>
-<div class="panel"><h2>Популярные клики</h2><div class="scroll"><table><thead><tr><th>Элемент</th><th>Клики</th></tr></thead><tbody id="clicks"></tbody></table></div></div>
+<div class="panel"><h2>Популярные клики</h2><div class="scroll"><table><thead><tr><th>Элемент</th><th>Клики</th></tr></thead><tbody id="clicks"></tbody></table></div></div><div class="panel"><h2>Целевые действия</h2><div class="scroll"><table><thead><tr><th>Действие</th><th>Количество</th></tr></thead><tbody id="conversions"></tbody></table></div></div>
 </section>
 <section class="panel" id="sessions"><h2>Последние сессии</h2><div class="scroll"><table><thead><tr><th>Начало</th><th>Устройство</th><th>Источник</th><th>Страниц</th><th>Длительность</th></tr></thead><tbody id="sessionRows"></tbody></table></div><div id="detail" class="detail"></div></section>
 </main>
@@ -42,9 +42,9 @@ async function load(){
   const days=Number($('period').value),to=Date.now(),from=to-days*86400000;
   const [d,s]=await Promise.all([api('/api/admin/analytics/overview?from='+from+'&to='+to),api('/api/admin/analytics/sessions?limit=60')]);
   const t=d.totals;
-  const cards=[['Уникальные посетители',t.visitors],['Сессии',t.sessions],['Просмотры страниц',t.pageViews],['Сейчас онлайн',t.active],['Средняя длительность',fmtDuration(t.avgDurationMs)],['Просмотров на сессию',t.sessions?(t.pageViews/t.sessions).toFixed(1):'0']];
+  const cards=[['Уникальные посетители',t.visitors],['Сессии',t.sessions],['Просмотры страниц',t.pageViews],['Сейчас онлайн',t.active],['Средняя длительность',fmtDuration(t.avgDurationMs)],['Целевые действия',t.conversions],['Просмотров на сессию',t.sessions?(t.pageViews/t.sessions).toFixed(1):'0']];
   $('metrics').innerHTML=cards.map(c=>'<div class="card"><div class="muted">'+c[0]+'</div><div class="metric">'+c[1]+'</div></div>').join('');
-  rows('sources',d.sources);rows('devices',d.devices);rows('pages',d.pages);rows('clicks',d.clicks);
+  rows('sources',d.sources);rows('devices',d.devices);rows('pages',d.pages);rows('clicks',d.clicks);rows('conversions',d.conversionActions);
   $('sessionRows').innerHTML=s.sessions.map(x=>'<tr class="session-row" data-id="'+esc(x.id)+'"><td>'+fmtDate(x.started_at)+'</td><td>'+esc(x.device_type)+' · '+esc(x.os)+'<br><span class="muted">'+esc(x.browser)+'</span></td><td>'+esc(x.utm_source||x.referrer_host||'Прямой заход')+'</td><td>'+x.page_views+'</td><td>'+fmtDuration(x.last_seen_at-x.started_at)+'</td></tr>').join('')||'<tr><td colspan="5" class="muted">Сессий пока нет</td></tr>';
   $('status').textContent='Данные обновлены: '+new Date().toLocaleTimeString('ru-RU');
  }catch(e){$('status').innerHTML='<span class="error">'+esc(e.message)+'</span>'}
