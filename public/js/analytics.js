@@ -89,6 +89,25 @@
     if (localStorage.getItem(CONSENT_KEY) !== 'yes') return;
     send('pageview');
     lastPage = location.pathname;
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = function(input, init = {}) {
+      const url = typeof input === 'string' ? input : input?.url || '';
+      const method = String(init?.method || input?.method || 'GET').toUpperCase();
+      return nativeFetch(input, init).then(response => {
+        if (response.ok && method === 'POST') {
+          let route = '';
+          try { route = new URL(url, location.href).pathname; } catch {}
+          const conversions = {
+            '/api/auth/register': 'registration_submitted',
+            '/api/projects': 'order_created',
+            '/api/requests': 'inquiry_sent',
+            '/api/payments/create': 'payment_started'
+          };
+          if (conversions[route]) send('conversion', {name:conversions[route],target:route});
+        }
+        return response;
+      });
+    };
     document.addEventListener('click', e => {
       const el = e.target.closest('a,button,[role="button"],[data-analytics]');
       if (!el || el.closest('#pasAnalyticsConsent') || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
