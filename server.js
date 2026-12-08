@@ -116,7 +116,7 @@ const storage = multer.diskStorage({
 });
 const upload = multer({
   storage,
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { fileSize: 20 * 1024 * 1024 },
   fileFilter: (req, file, cb) => cb(null, /^image\/(png|jpe?g|gif|webp|avif)$/i.test(file.mimetype)),
 });
 
@@ -129,7 +129,7 @@ const contentStorage = multer.diskStorage({
 });
 const contentUpload = multer({
   storage: contentStorage,
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { fileSize: 20 * 1024 * 1024 },
   fileFilter: (req, file, cb) => cb(null, /^image\/(png|jpe?g|gif|webp)$/i.test(file.mimetype)),
 });
 
@@ -2235,9 +2235,9 @@ function portfolioUploadMiddleware(req, res, next) {
     if (err) {
       if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'Изображение больше 5 МБ' });
       console.error('Ошибка приёма файла портфолио:', err.message);
-      return res.status(400).json({ error: 'Не удалось принять изображение. Используйте PNG, JPG, WEBP, AVIF или GIF до 5 МБ.' });
+      return res.status(400).json({ error: 'Не удалось принять изображение. Используйте PNG, JPG, WEBP, AVIF или GIF до 20 МБ.' });
     }
-    if (!req.file) return res.status(400).json({ error: 'Выберите изображение PNG, JPG, WEBP, AVIF или GIF до 5 МБ.' });
+    if (!req.file) return res.status(400).json({ error: 'Выберите изображение PNG, JPG, WEBP, AVIF или GIF до 20 МБ.' });
     next();
   });
 }
