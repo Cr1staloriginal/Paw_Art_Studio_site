@@ -601,8 +601,8 @@ function renderContentEditor() {
 async function uploadContentImage(e, key) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!/^image\/(png|jpe?g|gif|webp)$/i.test(file.type) || file.size > 5 * 1024 * 1024) {
-        showToast('Выберите PNG, JPG, WEBP или GIF до 5 МБ', 'error');
+    if (!/^image\/(png|jpe?g|gif|webp)$/i.test(file.type) || file.size > 20 * 1024 * 1024) {
+        showToast('Выберите PNG, JPG, WEBP или GIF до 20 МБ', 'error');
         e.target.value = '';
         return;
     }
@@ -910,7 +910,7 @@ async function handleProfileUpdate(e) {
 }
 async function uploadAvatar(e) {
     const file = e.target.files?.[0]; if (!file) return;
-    if (file.size > 5 * 1024 * 1024) return showToast('❌ Максимум 5 МБ', 'error');
+    if (file.size > 20 * 1024 * 1024) return showToast('❌ Максимум 5 МБ', 'error');
     const fd = new FormData(); fd.append('avatar', file);
     try { const { user } = await api('/api/profile/avatar', { method: 'POST', body: fd }); state.user = user; updateUI(); document.getElementById('avatarPreview').innerHTML = `<img src="${escapeHtml(user.avatar)}" alt="">`; showToast('✅ Аватар обновлён'); }
     catch (err) { showToast('❌ ' + err.message, 'error'); }
@@ -1355,7 +1355,7 @@ function renderMyPortfolio() {
 function previewPortfolioFile(e) {
     const f = e.target.files?.[0];
     if (!f) return;
-    if (f.size > 5 * 1024 * 1024) {
+    if (f.size > 20 * 1024 * 1024) {
         showToast('Файл слишком большой. Максимум — 5 МБ', 'error');
         e.target.value = '';
         return;
@@ -1383,7 +1383,7 @@ async function handlePortfolioUpload(e) {
     const fileInput = document.getElementById('portfolioInput');
     const file = fileInput?.files?.[0];
     if (!file) return showToast('⚠️ Выберите изображение', 'error');
-    if (file.size > 5 * 1024 * 1024) return showToast('⚠️ Максимальный размер — 5 МБ', 'error');
+    if (file.size > 20 * 1024 * 1024) return showToast('⚠️ Максимальный размер — 5 МБ', 'error');
     if (file.type && !/^image\/(png|jpe?g|gif|webp|avif)$/i.test(file.type)) {
         return showToast('Поддерживаются PNG, JPG, WEBP, AVIF и GIF', 'error');
     }
