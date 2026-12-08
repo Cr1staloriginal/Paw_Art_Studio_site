@@ -910,7 +910,7 @@ async function handleProfileUpdate(e) {
 }
 async function uploadAvatar(e) {
     const file = e.target.files?.[0]; if (!file) return;
-    if (file.size > 20 * 1024 * 1024) return showToast('❌ Максимум 5 МБ', 'error');
+    if (file.size > 20 * 1024 * 1024) return showToast('❌ Максимум 20 МБ', 'error');
     const fd = new FormData(); fd.append('avatar', file);
     try { const { user } = await api('/api/profile/avatar', { method: 'POST', body: fd }); state.user = user; updateUI(); document.getElementById('avatarPreview').innerHTML = `<img src="${escapeHtml(user.avatar)}" alt="">`; showToast('✅ Аватар обновлён'); }
     catch (err) { showToast('❌ ' + err.message, 'error'); }
@@ -1383,7 +1383,7 @@ async function handlePortfolioUpload(e) {
     const fileInput = document.getElementById('portfolioInput');
     const file = fileInput?.files?.[0];
     if (!file) return showToast('⚠️ Выберите изображение', 'error');
-    if (file.size > 20 * 1024 * 1024) return showToast('⚠️ Максимальный размер — 5 МБ', 'error');
+    if (file.size > 20 * 1024 * 1024) return showToast('⚠️ Максимальный размер — 20 МБ', 'error');
     if (file.type && !/^image\/(png|jpe?g|gif|webp|avif)$/i.test(file.type)) {
         return showToast('Поддерживаются PNG, JPG, WEBP, AVIF и GIF', 'error');
     }
