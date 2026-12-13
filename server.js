@@ -2076,6 +2076,55 @@ app.get('/api/projects/:id', auth, (req, res) => {
   }
 });
 
+// Полное удаление заказа доступно только главному администратору/администратору.
+app.delete('/api/admin/projects/:id', auth, (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Некорректный ID заказа' });
+  const isRoot = Number(req.user.is_root) === 1;
+  if (!isRoot && req.user.role !== 'admin') return res.status(403).json({ error: 'Удалять заказы может только администратор' });
+
+  try {
+    const project = db.prepare('SELECT id, title, payment_status FROM projects WHERE id = ?').get(id);
+    if (!project) return res.status(404).json({ error: 'Заказ не найден' });
+
+    // Не удаляем финансово завершённые заказы: их история должна оставаться доступной.
+    if (['paid', 'refund_required', 'refunded'].includes(String(project.payment_status || '').toLowerCase())) {
+      return res.status(409).json({ error: 'Нельзя удалить заказ с подтверждённой оплатой или возвратом. Оставьте его в истории.' });
+    }
+    const ledger = db.prepare('SELECT paid_amount FROM partner_ledger WHERE project_id = ?').get(id);
+    if (ledger && Number(ledger.paid_amount) > 0) {
+      return res.status(409).json({ error: 'По заказу уже выплачивалось партнёрское вознаграждение. Удаление заблокировано.' });
+    }
+
+    const files = db.prepare(`SELECT f.stored_name
+      FROM project_delivery_files f
+      JOIN project_deliveries d ON d.id = f.delivery_id
+      WHERE d.project_id = ?`).all(id);
+    const chat = db.prepare('SELECT id FROM chats WHERE project_id = ?').get(id);
+    const remove = db.transaction(() => {
+      if (chat) {
+        db.prepare('DELETE FROM messages WHERE chat_id = ?').run(chat.id);
+        db.prepare('DELETE FROM chats WHERE id = ?').run(chat.id);
+      }
+      db.prepare("DELETE FROM payments WHERE project_id = ? AND purpose = 'project' AND status = 'pending'").run(id);
+      db.prepare('DELETE FROM projects WHERE id = ?').run(id);
+    });
+    remove();
+
+    for (const file of files) {
+      const fullPath = path.join(DELIVERY_DIR, path.basename(file.stored_name));
+      try { if (fs.existsSync(fullPath)) fs.unlinkSync(fullPath); }
+      catch (fileError) { console.warn('[project:delete] Не удалось удалить файл сдачи:', fileError.message); }
+    }
+
+    io.emit('project:deleted', { projectId: id });
+    return res.json({ ok: true, id });
+  } catch (err) {
+    console.error('[project:delete] Ошибка удаления заказа:', err);
+    return res.status(500).json({ error: 'Не удалось удалить заказ' });
+  }
+});
+
 app.post('/api/projects/:id/accept', auth, (req, res) => {
   if (req.user.role !== 'executor') return res.status(403).json({ error: 'Только исполнитель может взять заказ' });
   const id = Number(req.params.id);
