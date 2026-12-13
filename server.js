@@ -407,6 +407,13 @@ function safeAddColumn(table, column, definition) {
     }
   } catch (e) { console.warn(`⚠️ Миграция ${table}.${column}:`, e.message); }
 }
+
+// Миграции старой таблицы заявок на вывод: не все действующие базы
+// были созданы с актуальной схемой withdrawals.
+safeAddColumn('withdrawals', 'card_number', 'TEXT');
+safeAddColumn('withdrawals', 'admin_comment', 'TEXT');
+safeAddColumn('withdrawals', 'reviewed_at', 'INTEGER');
+safeAddColumn('withdrawals', 'reviewed_by', 'INTEGER');
 db.exec("CREATE TABLE IF NOT EXISTS password_reset_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL COLLATE NOCASE, code_hash TEXT NOT NULL, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)");
 db.exec("CREATE INDEX IF NOT EXISTS idx_password_reset_email ON password_reset_codes(email, created_at DESC)");
 safeAddColumn('users', 'terms_accepted_at', 'INTEGER');
