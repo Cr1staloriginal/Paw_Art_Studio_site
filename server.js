@@ -2095,18 +2095,21 @@ app.delete('/api/admin/projects/:id', auth, (req, res) => {
     if (ledger && Number(ledger.paid_amount) > 0) {
       return res.status(409).json({ error: 'По заказу уже выплачивалось партнёрское вознаграждение. Удаление заблокировано.' });
     }
+    const paymentRecord = db.prepare("SELECT id FROM payments WHERE project_id = ? AND purpose = 'project' LIMIT 1").get(id);
+    if (paymentRecord) {
+      return res.status(409).json({ error: 'У заказа есть запись об оплате. Сохраните его в истории, чтобы не потерять платёжные данные.' });
+    }
 
     const files = db.prepare(`SELECT f.stored_name
       FROM project_delivery_files f
       JOIN project_deliveries d ON d.id = f.delivery_id
       WHERE d.project_id = ?`).all(id);
-    const chat = db.prepare('SELECT id FROM chats WHERE project_id = ?').get(id);
+    const chats = db.prepare('SELECT id FROM chats WHERE project_id = ?').all(id);
     const remove = db.transaction(() => {
-      if (chat) {
+      for (const chat of chats) {
         db.prepare('DELETE FROM messages WHERE chat_id = ?').run(chat.id);
         db.prepare('DELETE FROM chats WHERE id = ?').run(chat.id);
       }
-      db.prepare("DELETE FROM payments WHERE project_id = ? AND purpose = 'project' AND status = 'pending'").run(id);
       db.prepare('DELETE FROM projects WHERE id = ?').run(id);
     });
     remove();
