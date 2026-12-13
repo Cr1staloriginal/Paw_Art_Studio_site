@@ -1118,13 +1118,73 @@ function renderProjectDetail(p) {
 
     `;
 }
+function showProjectDeleteConfirmation(title) {
+    return new Promise(resolve => {
+        const overlay = document.createElement('div');
+        overlay.className = 'modal-overlay open';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,8,24,.78);backdrop-filter:blur(8px)';
+        const dialog = document.createElement('div');
+        dialog.setAttribute('role', 'alertdialog');
+        dialog.setAttribute('aria-modal', 'true');
+        dialog.setAttribute('aria-labelledby', 'projectDeleteTitle');
+        dialog.style.cssText = 'width:min(440px,100%);padding:24px;border:1px solid rgba(255,90,150,.55);border-radius:18px;background:var(--card-bg,#171b3b);box-shadow:0 24px 80px rgba(0,0,0,.45);color:var(--text,#fff)';
+        const heading = document.createElement('h3');
+        heading.id = 'projectDeleteTitle';
+        heading.textContent = 'Удалить заказ?';
+        heading.style.cssText = 'margin:0 0 12px;font-size:1.2rem';
+        const message = document.createElement('p');
+        message.textContent = '«' + title + '» будет удалён вместе с перепиской и файлами сдачи. Это действие нельзя отменить.';
+        message.style.cssText = 'margin:0 0 22px;line-height:1.55;color:var(--text-secondary,#c4c8df)';
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap';
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'btn btn-outline';
+        cancel.textContent = 'Отмена';
+        const confirmButton = document.createElement('button');
+        confirmButton.type = 'button';
+        confirmButton.className = 'btn danger';
+        confirmButton.textContent = 'Удалить навсегда';
+        actions.append(cancel, confirmButton);
+        dialog.append(heading, message, actions);
+        overlay.append(dialog);
+        document.body.append(overlay);
+        const previousOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        let settled = false;
+        const finish = value => {
+            if (settled) return;
+            settled = true;
+            document.removeEventListener('keydown', onKeyDown);
+            overlay.remove();
+            document.body.style.overflow = previousOverflow;
+            resolve(value);
+        };
+        const onKeyDown = event => {
+            if (event.key === 'Escape') finish(false);
+        };
+        cancel.addEventListener('click', () => finish(false));
+        confirmButton.addEventListener('click', () => finish(true));
+        overlay.addEventListener('click', event => {
+            if (event.target === overlay) finish(false);
+        });
+        document.addEventListener('keydown', onKeyDown);
+        confirmButton.focus();
+    });
+}
+
 async function deleteProject(id) {
+    const numericId = Number(id);
+    if (!Number.isSafeInteger(numericId) || numericId <= 0) {
+        return showToast('❌ Некорректный номер заказа', 'error');
+    }
     const project = state.currentProject;
-    const title = project && Number(project.id) === Number(id) ? (project.title || 'этот заказ') : 'этот заказ';
-    if (!confirm('Удалить «' + title + '» навсегда? Переписка и файлы сдачи по этому заказу также будут удалены. Это действие нельзя отменить.')) return;
+    const title = project && Number(project.id) === numericId ? (project.title || 'этот заказ') : 'этот заказ';
+    const approved = await showProjectDeleteConfirmation(title);
+    if (!approved) return;
     try {
-        await api('/api/admin/projects/' + Number(id), { method: 'DELETE' });
-        state.projects = state.projects.filter(item => Number(item.id) !== Number(id));
+        await api('/api/admin/projects/' + numericId, { method: 'DELETE' });
+        state.projects = state.projects.filter(item => Number(item.id) !== numericId);
         state.currentProject = null;
         closeProjectDetail();
         renderProjects();
