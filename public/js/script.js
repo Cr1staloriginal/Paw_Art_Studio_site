@@ -1088,7 +1088,8 @@ function renderProjectDetail(p) {
     const clientName = client.name || p.client_name || 'Пользователь';
     const isClient = Number(p.clientId ?? p.client_id) === Number(state.user?.id);
     const isExecutor = Number(p.executor?.id ?? p.executor_id) === Number(state.user?.id);
-    const isAdmin = state.user?.role === 'admin' || state.user?.role === 'manager';
+    const isAdmin = state.user?.role === 'admin' || state.user?.role === 'manager' || Number(state.user?.is_root) === 1;
+    const canDeleteProject = state.user?.role === 'admin' || Number(state.user?.is_root) === 1;
     // Администратор управляет рабочими статусами из карточки.
     // Проверка прав и допустимых переходов дополнительно выполняется сервером.
     const adminStatusActions = isAdmin && p.status !== 'cancelled'
@@ -1111,10 +1112,26 @@ function renderProjectDetail(p) {
         <div class="pd-desc">${escapeHtml(p.description)}</div>
         <div id="projectDeliveries"></div>
         ${adminStatusActions ? `<div class="pd-status-controls"><div class="pd-status-controls-title">Управление статусом</div>${adminStatusActions}<p class="form-hint">Передача на проверку и завершение доступны через систему передачи готовой работы. Отменённый заказ нельзя открыть повторно.</p></div>` : ''}
+        ${canDeleteProject ? `<div class="pd-status-controls pd-danger-zone"><div class="pd-status-controls-title">Опасная зона</div><button class="btn btn-outline danger" onclick="deleteProject(${p.id})"><i class="fas fa-trash"></i> Удалить заказ навсегда</button><p class="form-hint">Удаление необратимо. Заказы с подтверждённой оплатой или возвратом удалить нельзя.</p></div>` : ''}
         <div class="pd-actions">${!isExecutor && Number(p.clientId ?? p.client_id) === Number(state.user?.id) && Number(p.executor?.id ?? p.executor_id) > 0 && (p.contactMethod || p.contact_method || "Сайт") === "Сайт" && p.status !== "cancelled" ? `<button class="btn btn-outline" onclick="openChatWith(${Number(p.executor?.id ?? p.executor_id)}, ${Number(p.id)})"><i class="fas fa-comments"></i> Написать исполнителю</button>` : ""}${isExecutor && Number(p.executor?.id ?? p.executor_id) === Number(state.user?.id) && (p.contactMethod || 'Сайт') === 'Сайт' && p.status !== 'cancelled' ? `<button class="btn btn-outline" onclick="openChatWith(${p.clientId ?? p.client_id}, ${p.id})"><i class="fas fa-comments"></i> Написать заказчику</button>` : ''}
         ${isClient && p.executor && p.status !== 'cancelled' && (p.contactMethod || 'Сайт') === 'Сайт' ? `<span class="pd-contact-note">Исполнитель сможет написать вам здесь. Ответить можно в мессенджере сайта.</span>` : ''}${isClient&&Number(p.budget)>0&&p.payment_status!=='paid'&&p.payment_status!=='pending'&&p.payment_status!=='refund_required'&&p.payment_status!=='refunded'?`<button class="btn" onclick="payProject(${p.id})"><i class="fas fa-credit-card"></i> Оплатить заказ</button>`:''}${isAdmin&&p.payment_status==='refund_required'?`<button class="btn btn-outline" onclick="adminRefundProject(${p.id})">Зафиксировать возврат</button>`:''}</div>
 
     `;
+}
+async function deleteProject(id) {
+    const project = state.currentProject;
+    const title = project && Number(project.id) === Number(id) ? (project.title || 'этот заказ') : 'этот заказ';
+    if (!confirm('Удалить «' + title + '» навсегда? Переписка и файлы сдачи по этому заказу также будут удалены. Это действие нельзя отменить.')) return;
+    try {
+        await api('/api/admin/projects/' + Number(id), { method: 'DELETE' });
+        state.projects = state.projects.filter(item => Number(item.id) !== Number(id));
+        state.currentProject = null;
+        closeProjectDetail();
+        renderProjects();
+        showToast('Заказ удалён');
+    } catch (err) {
+        showToast('❌ ' + err.message, 'error');
+    }
 }
 async function adminRefundProject(id){const reference=prompt('Подтверждение фактического возврата клиенту (номер операции):');if(!reference)return;const comment=prompt('Комментарий:','')||'';try{await api('/api/admin/projects/'+id+'/refund',{method:'POST',body:{reference,comment}});await openProjectDetail(id);showToast('Возврат зафиксирован');}catch(e){showToast('❌ '+e.message,'error');}}
 async function payProject(id){try{const result=await api('/api/projects/'+id+'/pay',{method:'POST',body:{}});if(result.confirmationUrl)location.href=result.confirmationUrl;else showToast('Не удалось получить ссылку на оплату','error');}catch(e){showToast('❌ '+e.message,'error');}}
