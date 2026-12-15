@@ -1,0 +1,32 @@
+/* Paw Art Studio 4.0 */
+.pas-support-launcher{position:fixed;right:max(22px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));z-index:1100;display:flex;align-items:center;gap:10px;padding:13px 18px;border:1px solid rgba(255,255,255,.22);border-radius:999px;background:linear-gradient(120deg,#ec4899,#9b5de5);color:#fff;font:700 14px Inter,Arial,sans-serif;box-shadow:0 12px 38px rgba(170,62,185,.38);cursor:pointer}
+.pas-support-icon{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:rgba(255,255,255,.2);font-size:17px}
+.pas-support-panel{position:fixed;right:max(22px,env(safe-area-inset-right));bottom:88px;z-index:1101;width:min(370px,calc(100vw - 28px));height:min(540px,calc(100dvh - 120px));min-height:320px;display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(215,139,255,.45);border-radius:20px;background:#171020;color:#f8f2ff;box-shadow:0 20px 70px rgba(0,0,0,.48)}
+.pas-support-panel[hidden]{display:none}
+.pas-support-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 18px;background:linear-gradient(120deg,rgba(236,72,153,.22),rgba(139,92,246,.22));border-bottom:1px solid rgba(255,255,255,.1)}
+.pas-support-head strong,.pas-support-head small{display:block}.pas-support-head strong{font-size:14px}.pas-support-head small{margin-top:4px;color:#c9b9d8;font-size:11px}
+.pas-support-head button{border:0;background:transparent;color:#fff;font-size:27px;cursor:pointer}
+.pas-support-messages{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:9px}
+.pas-support-message{align-self:flex-start;max-width:88%;padding:10px 12px;border:1px solid rgba(255,255,255,.1);border-radius:14px 14px 14px 4px;background:#281c35;overflow-wrap:anywhere}
+.pas-support-message.mine{align-self:flex-end;background:#633c85;border-radius:14px 14px 4px 14px}
+.pas-support-message p{margin:0;font-size:13px;line-height:1.45;white-space:pre-wrap}.pas-support-message time{display:block;margin-top:5px;color:#c5b5d2;font-size:10px}
+.pas-support-empty{margin:auto;color:#b9a9c7;text-align:center;font-size:13px;line-height:1.5}
+.pas-support-form{display:flex;gap:8px;padding:12px;border-top:1px solid rgba(255,255,255,.1);padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.pas-support-form input{min-width:0;flex:1;border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:11px 12px;background:#21172c;color:#fff;font:13px Inter,Arial,sans-serif;outline:none}
+.pas-support-form input:focus{border-color:#d67bf3}.pas-support-form button{width:42px;border:0;border-radius:12px;background:#bd61d9;color:#fff;font-size:20px;cursor:pointer}.pas-support-form button:disabled{opacity:.5}
+.pas-support-hint{padding:0 14px 10px;color:#b9a9c7;font-size:10px}
+.pas-request-status{max-width:170px;padding:8px 10px;border:1px solid var(--border-2,rgba(255,255,255,.15));border-radius:9px;background:var(--card,#21172c);color:var(--text,#fff)}
+.pas-finance-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.pas-finance-summary>div{padding:14px;border:1px solid var(--border-2,rgba(255,255,255,.12));border-radius:13px;background:var(--card,rgba(255,255,255,.04))}
+.pas-finance-summary small,.pas-finance-summary strong{display:block}.pas-finance-summary small{color:var(--text-mute,#b8a8c3);font-size:11px}.pas-finance-summary strong{margin-top:7px;font-size:18px}
+.pas-finance-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.pas-finance-filters input,.pas-finance-filters select{min-width:130px;flex:1;padding:9px 11px;border:1px solid var(--border-2,rgba(255,255,255,.15));border-radius:9px;background:var(--card,#21172c);color:var(--text,#fff)}
+.pas-finance-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border-2,rgba(255,255,255,.1))}
+.pas-finance-row>div{min-width:0}.pas-finance-row strong,.pas-finance-row small{display:block;overflow-wrap:anywhere}.pas-finance-row small{margin-top:4px;color:var(--text-mute,#b8a8c3);font-size:11px}.pas-finance-row .is-in{color:#61d6a5}.pas-finance-row .is-out{color:#ff8ca8}.pas-finance-row.is-excluded{opacity:.65}.pas-finance-row> b{white-space:nowrap}
+@media(max-width:640px){
+ .pas-support-launcher{right:14px;bottom:max(14px,env(safe-area-inset-bottom));padding:11px 14px;font-size:12px}
+ .pas-support-panel{right:8px;bottom:72px;width:calc(100vw - 16px);height:min(72dvh,560px);max-height:calc(100dvh - 92px);border-radius:17px}
+ .pas-finance-summary{grid-template-columns:1fr 1fr}.pas-finance-summary>div:last-child{grid-column:1/-1}
+ .pas-finance-row{grid-template-columns:minmax(0,1fr) auto}.pas-finance-row button{grid-column:1/-1;justify-self:start}
+ .pas-finance-filters{display:grid;grid-template-columns:1fr 1fr}.pas-finance-filters input{grid-column:1/-1}
+ .pas-request-status{max-width:100%;width:100%}
+}
