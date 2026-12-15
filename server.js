@@ -1779,6 +1779,7 @@ app.get('/api/admin/requests', auth, adminOnly, (req, res) => {
       SELECT r.id, r.user_id, r.name, r.project, r.service, r.budget, r.reference,
              r.contact_method, r.contact_detail, r.created_at, r.status, r.status_updated_at, r.handled_by, u.email AS user_email
       FROM requests r LEFT JOIN users u ON u.id = r.user_id
+      WHERE COALESCE(r.status,'new') <> 'archived'
       ORDER BY r.created_at DESC, r.id DESC LIMIT 1000
     `).all().map(r => ({
       id: Number(r.id), userId: r.user_id == null ? null : Number(r.user_id),
