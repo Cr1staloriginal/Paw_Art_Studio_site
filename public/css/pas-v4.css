@@ -30,3 +30,39 @@
  .pas-finance-filters{display:grid;grid-template-columns:1fr 1fr}.pas-finance-filters input{grid-column:1/-1}
  .pas-request-status{max-width:100%;width:100%}
 }
+
+/* Additional compact mobile layout */
+html,body{max-width:100%;overflow-x:clip}
+button,input,select,textarea{max-width:100%}
+.modal{overscroll-behavior:contain}
+.modal-box,.admin-box{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
+.admin-tabs{display:flex;flex-wrap:wrap;gap:7px;overflow:visible}
+.admin-tab{min-width:0;white-space:normal}
+.request-card{min-width:0;overflow-wrap:anywhere}
+.request-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.request-actions>*{max-width:100%}
+@media(max-width:760px){
+  :root{--pad:16px}
+  .container,.section-container{width:min(100% - 28px,100%)}
+  .modal{align-items:flex-end;padding:8px}
+  .modal-box,.admin-box{width:100%;max-width:100%;max-height:calc(100dvh - 16px);margin:0;border-radius:20px 20px 12px 12px;padding:18px 14px}
+  .admin-head{gap:10px}
+  .admin-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .admin-tab{justify-content:center;padding:10px 7px;font-size:12px}
+  .admin-panel{min-width:0}
+  .request-card{padding:13px}
+  .request-head{align-items:flex-start}
+  .request-info{min-width:0;overflow-wrap:anywhere}
+  .request-actions{display:grid;grid-template-columns:1fr 1fr}
+  .request-actions .pas-request-status{grid-column:1/-1}
+  .request-actions button{width:100%;justify-content:center}
+  #adminAnalytics iframe{min-height:65vh!important;height:65vh!important}
+}
+@media(max-width:420px){
+  .pas-support-launcher span:last-child{display:none}
+  .pas-support-launcher{width:50px;height:50px;justify-content:center;padding:0}
+  .pas-support-icon{width:auto;height:auto;background:none;font-size:23px}
+  .pas-finance-summary{gap:7px}
+  .pas-finance-summary>div{padding:10px}
+  .pas-finance-summary strong{font-size:15px}
+}
