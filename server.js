@@ -2803,6 +2803,7 @@ io.on('connection', (socket) => {
       const msg = { id: Number(info.lastInsertRowid), chatId: id, senderId: uid, text: cleanText, createdAt: now, readAt: null };
       io.to('chat:' + id).emit('chat:new', msg);
       io.to('chat:' + id).emit('chat:notify', { chatId: id, message: { senderName: socket.data.user.name, text: cleanText } });
+      notifyChatRecipientByEmail(id, uid, cleanText);
     } catch (err) {
       console.error('Ошибка отправки сообщения:', err);
       socket.emit('chat:error', { message: 'Не удалось отправить сообщение' });
