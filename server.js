@@ -2741,7 +2741,7 @@ app.post('/api/support/chat', auth, (req,res) => {
     if(!m)return res.status(503).json({error:'Сейчас нет доступного менеджера. Напишите на почту студии.'});
     const a=Math.min(uid,Number(m.id)),b=Math.max(uid,Number(m.id));let c=db.prepare('SELECT id FROM chats WHERE user_a=? AND user_b=? AND project_id IS NULL').get(a,b);
     if(!c){const x=db.prepare('INSERT INTO chats(user_a,user_b,project_id,created_at) VALUES(?,?,NULL,?)').run(a,b,Date.now());c={id:Number(x.lastInsertRowid)};}
-    return res.json({chatId:Number(c.id),manager:{id:Number(m.id),name:m.name||'Менеджер',avatar:m.avatar||null}});
+    return res.json({chatId:Number(c.id),userId:uid,manager:{id:Number(m.id),name:m.name||'Менеджер',avatar:m.avatar||null}});
   }catch(e){console.error('[support chat]',e);return res.status(500).json({error:'Не удалось открыть чат с менеджером'});}
 });
 
