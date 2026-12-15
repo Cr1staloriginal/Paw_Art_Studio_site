@@ -498,6 +498,13 @@ const PARTNER_ATTRIBUTION_DAYS = Math.max(1, Math.min(365, Number(process.env.PA
 safeAddColumn('requests', 'promo_code', 'TEXT');
 safeAddColumn('requests', 'discount_percent', 'INTEGER NOT NULL DEFAULT 0');
 safeAddColumn('requests', 'partner_id', 'INTEGER');
+safeAddColumn('requests', 'status', "TEXT NOT NULL DEFAULT 'new'");
+safeAddColumn('requests', 'status_updated_at', 'INTEGER');
+safeAddColumn('requests', 'handled_by', 'INTEGER');
+safeAddColumn('transactions', 'is_excluded', 'INTEGER NOT NULL DEFAULT 0');
+safeAddColumn('transactions', 'exclusion_reason', 'TEXT');
+db.exec("CREATE INDEX IF NOT EXISTS idx_requests_status_created ON requests(status, created_at DESC)");
+db.exec("CREATE INDEX IF NOT EXISTS idx_transactions_excluded_created ON transactions(is_excluded, created_at DESC)");
 db.exec('CREATE INDEX IF NOT EXISTS idx_users_partner_id ON users(partner_id)');
 
 // Portfolio author fields: user_id remains the uploader.
@@ -1644,8 +1651,8 @@ app.get('/api/admin/users/:id/full', auth, adminOnly, (req, res) => {
       reviewedAt: w.reviewed_at == null ? null : Number(w.reviewed_at)
     }));
     const stats = db.prepare(`
-      SELECT COALESCE(SUM(CASE WHEN type = 'in' THEN amount ELSE 0 END), 0) AS totalIn,
-             COALESCE(SUM(CASE WHEN type = 'out' THEN amount ELSE 0 END), 0) AS totalOut
+      SELECT COALESCE(SUM(CASE WHEN type = 'in' AND is_excluded=0 THEN amount ELSE 0 END), 0) AS totalIn,
+             COALESCE(SUM(CASE WHEN type = 'out' AND is_excluded=0 THEN amount ELSE 0 END), 0) AS totalOut
       FROM transactions WHERE user_id = ?
     `).get(userId);
     return res.json({
@@ -1691,6 +1698,24 @@ app.get('/api/admin/users', auth, (req, res) => {
 });
 
 
+app.get('/api/admin/transactions', auth, adminOnly, (req,res) => {
+  try {
+    const type=['in','out'].includes(String(req.query.type||''))?String(req.query.type):'',excluded=String(req.query.excluded||'all'),q=String(req.query.q||'').trim().slice(0,100),where=[],params=[];
+    if(type){where.push('t.type=?');params.push(type);} if(excluded==='active')where.push('t.is_excluded=0');if(excluded==='excluded')where.push('t.is_excluded=1');
+    if(q){where.push('(u.name LIKE ? OR u.email LIKE ? OR t.title LIKE ?)');params.push('%'+q+'%','%'+q+'%','%'+q+'%');}
+    const rows=db.prepare(`SELECT t.id,t.user_id,t.title,t.amount,t.type,t.created_at,t.is_excluded,t.exclusion_reason,u.name AS user_name,u.email AS user_email FROM transactions t JOIN users u ON u.id=t.user_id ${where.length?'WHERE '+where.join(' AND '):''} ORDER BY t.created_at DESC,t.id DESC LIMIT 1000`).all(...params);
+    const totals=db.prepare("SELECT COALESCE(SUM(CASE WHEN type='in' AND is_excluded=0 THEN amount ELSE 0 END),0) AS total_in,COALESCE(SUM(CASE WHEN type='out' AND is_excluded=0 THEN amount ELSE 0 END),0) AS total_out,SUM(CASE WHEN is_excluded=1 THEN 1 ELSE 0 END) AS excluded_count FROM transactions").get();
+    return res.json({transactions:rows.map(t=>({id:Number(t.id),userId:Number(t.user_id),userName:t.user_name||'',userEmail:t.user_email||'',title:t.title||'',amount:Number(t.amount||0),type:t.type,createdAt:Number(t.created_at||0),excluded:Number(t.is_excluded||0)===1,exclusionReason:t.exclusion_reason||''})),totals:{totalIn:Number(totals.total_in||0),totalOut:Number(totals.total_out||0),excludedCount:Number(totals.excluded_count||0)}});
+  }catch(e){console.error('[admin/transactions]',e);return res.status(500).json({error:'Не удалось загрузить финансовую историю'});}
+});
+app.patch('/api/admin/transactions/:id/exclusion', auth, adminOnly, (req,res) => {
+  const id=Number(req.params.id),excluded=req.body?.excluded===true,reason=String(req.body?.reason||'').trim().slice(0,500);
+  if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({error:'Некорректный ID операции'});
+  if(excluded&&!reason)return res.status(400).json({error:'Укажите причину исключения'});
+  const r=db.prepare('UPDATE transactions SET is_excluded=?,exclusion_reason=? WHERE id=?').run(excluded?1:0,excluded?reason:null,id);
+  if(!r.changes)return res.status(404).json({error:'Операция не найдена'});return res.json({ok:true,id,excluded});
+});
+
 // Admin statistics: all monetary values are stored and returned in kopecks.
 app.get('/api/admin/stats', auth, adminOnly, (req, res) => {
   try {
@@ -1699,8 +1724,8 @@ app.get('/api/admin/stats', auth, adminOnly, (req, res) => {
     const stats = {
       money: {
         totalBalance: scalar('SELECT COALESCE(SUM(balance), 0) AS n FROM users'),
-        totalIn: scalar("SELECT COALESCE(SUM(amount), 0) AS n FROM transactions WHERE type = 'in'"),
-        totalOut: scalar("SELECT COALESCE(SUM(amount), 0) AS n FROM transactions WHERE type = 'out'")
+        totalIn: scalar("SELECT COALESCE(SUM(amount), 0) AS n FROM transactions WHERE type = 'in' AND is_excluded=0"),
+        totalOut: scalar("SELECT COALESCE(SUM(amount), 0) AS n FROM transactions WHERE type = 'out' AND is_excluded=0")
       },
       withdrawals: {
         pendingCount: scalar("SELECT COUNT(*) AS n FROM withdrawals WHERE status = 'pending'"),
@@ -1752,7 +1777,7 @@ app.get('/api/admin/requests', auth, adminOnly, (req, res) => {
     }));
     const contactRequests = db.prepare(`
       SELECT r.id, r.user_id, r.name, r.project, r.service, r.budget, r.reference,
-             r.contact_method, r.contact_detail, r.created_at, u.email AS user_email
+             r.contact_method, r.contact_detail, r.created_at, r.status, r.status_updated_at, r.handled_by, u.email AS user_email
       FROM requests r LEFT JOIN users u ON u.id = r.user_id
       ORDER BY r.created_at DESC, r.id DESC LIMIT 1000
     `).all().map(r => ({
@@ -1761,13 +1786,29 @@ app.get('/api/admin/requests', auth, adminOnly, (req, res) => {
       service: String(r.service || ''), budget: String(r.budget || ''),
       reference: String(r.reference || ''), contactMethod: String(r.contact_method || 'Сайт'),
       contactDetail: String(r.contact_detail || ''), createdAt: Number(r.created_at || 0),
-      userEmail: String(r.user_email || '')
+      userEmail: String(r.user_email || ''), status: String(r.status || 'new'), statusUpdatedAt: Number(r.status_updated_at || 0),
+      handledBy: r.handled_by == null ? null : Number(r.handled_by), accountLinked: r.user_id != null
     }));
     return res.json({ requests, contactRequests });
   } catch (err) {
     console.error('[admin/requests] Ошибка:', err);
     return res.status(500).json({ error: 'Не удалось загрузить заявки' });
   }
+});
+
+app.patch('/api/admin/requests/:id', auth, adminOnly, (req,res) => {
+  const id=Number(req.params.id),status=String(req.body?.status||'').trim();
+  if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({error:'Некорректный ID заявки'});
+  if(!['new','accepted','in_progress','waiting','completed','rejected','archived'].includes(status))return res.status(400).json({error:'Некорректный статус заявки'});
+  const r=db.prepare('UPDATE requests SET status=?,status_updated_at=?,handled_by=? WHERE id=?').run(status,Date.now(),req.user.id,id);
+  if(!r.changes)return res.status(404).json({error:'Заявка не найдена'});
+  return res.json({ok:true,id,status});
+});
+app.delete('/api/admin/requests/:id', auth, adminOnly, (req,res) => {
+  const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({error:'Некорректный ID заявки'});
+  const r=db.prepare("UPDATE requests SET status='archived',status_updated_at=?,handled_by=? WHERE id=?").run(Date.now(),req.user.id,id);
+  if(!r.changes)return res.status(404).json({error:'Заявка не найдена'});
+  return res.json({ok:true,id,status:'archived'});
 });
 
 app.post('/api/admin/approve', auth, adminOnly, (req, res) => {
@@ -2566,6 +2607,18 @@ app.get('/api/users/search', auth, (req,res) => {
   }
 });
 
+function notifyChatRecipientByEmail(chatId,senderId,messageText){
+  if(!process.env.SMTP_HOST||!process.env.SMTP_USER||!process.env.SMTP_PASS)return;
+  try{const c=db.prepare('SELECT user_a,user_b FROM chats WHERE id=?').get(chatId);if(!c)return;
+    const rid=Number(c.user_a)===Number(senderId)?Number(c.user_b):Number(c.user_a),to=db.prepare('SELECT name,email FROM users WHERE id=?').get(rid),from=db.prepare('SELECT name FROM users WHERE id=?').get(senderId);
+    if(!to?.email)return;const body=String(messageText||'').slice(0,500);
+    mailer.sendMail({from:process.env.SMTP_FROM||'Paw Art Studio <no-reply@pawartstudio.store>',to:to.email,subject:'Новое сообщение в Paw Art Studio',
+      text:`Здравствуйте, ${to.name||'пользователь'}!\n\n${from?.name||'Пользователь'} написал вам:\n\n${body}\n\nОткройте сайт Paw Art Studio, чтобы ответить.`,
+      html:`<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px"><h2>Новое сообщение</h2><p>${String(from?.name||'Пользователь').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))} написал вам:</p><blockquote>${body.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</blockquote><a href="${SITE_URL}">Открыть Paw Art Studio</a></div>`
+    }).catch(e=>console.error('[chat email]',e.message));
+  }catch(e){console.error('[chat email]',e.message);}
+}
+
 app.get('/api/chats', auth, (req, res) => {
   try {
     const uid = Number(req.user.id);
@@ -2675,11 +2728,21 @@ app.post('/api/chats/:chatId/messages', auth, (req,res) => {
     const message={id:Number(info.lastInsertRowid),chatId,senderId:Number(req.user.id),text:cleanText,createdAt:now,readAt:null};
     io.to('chat:'+chatId).emit('chat:new',message);
     io.to('chat:'+chatId).emit('chat:notify',{chatId,message:{senderName:req.user.name||'Пользователь',text:cleanText}});
+    notifyChatRecipientByEmail(chatId,req.user.id,cleanText);
     return res.status(201).json({message});
   } catch(err) {
     console.error('Ошибка отправки сообщения через API:',err);
     return res.status(500).json({error:'Не удалось отправить сообщение'});
   }
+});
+
+app.post('/api/support/chat', auth, (req,res) => {
+  try{const uid=Number(req.user.id),m=db.prepare("SELECT id,name,avatar FROM users WHERE id<>? AND role IN ('manager','admin') ORDER BY CASE role WHEN 'manager' THEN 0 ELSE 1 END,is_root DESC,id ASC LIMIT 1").get(uid);
+    if(!m)return res.status(503).json({error:'Сейчас нет доступного менеджера. Напишите на почту студии.'});
+    const a=Math.min(uid,Number(m.id)),b=Math.max(uid,Number(m.id));let c=db.prepare('SELECT id FROM chats WHERE user_a=? AND user_b=? AND project_id IS NULL').get(a,b);
+    if(!c){const x=db.prepare('INSERT INTO chats(user_a,user_b,project_id,created_at) VALUES(?,?,NULL,?)').run(a,b,Date.now());c={id:Number(x.lastInsertRowid)};}
+    return res.json({chatId:Number(c.id),manager:{id:Number(m.id),name:m.name||'Менеджер',avatar:m.avatar||null}});
+  }catch(e){console.error('[support chat]',e);return res.status(500).json({error:'Не удалось открыть чат с менеджером'});}
 });
 
 /* ==================== CHATS ==================== */
