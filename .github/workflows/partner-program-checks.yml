@@ -25,8 +25,11 @@ jobs:
         run: |
           node --check server.js
           node --check public/js/script.js
+          node --check public/js/pas-v4.js
           node --check public/js/partner-dashboard.js
           node --check public/js/paw-upgrade.js
           node --check public/js/service-details.js
       - name: Run partner integration test
         run: node --test tests/partner-program.test.js
+      - name: Run PAS 4 integration test
+        run: node --test tests/pas-v4.test.js

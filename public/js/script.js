@@ -11,7 +11,7 @@ let partnerAttributionPromise = Promise.resolve();
 
 const state = {
     user: null, transactions: [], userWithdrawals: [],
-    adminUsers: [], adminRequests: [], adminContactRequests: [], adminStats: null, adminWithdrawals: [],
+    adminUsers: [], adminRequests: [], adminContactRequests: [], adminStats: null, adminWithdrawals: [], adminTransactions: [],
     projects: [], projectFilter: 'all', currentProject: null,
     chats: [], chatMessages: {}, currentChatId: null, chatPeer: null,
     socket: null, onlineUsers: new Set(),
@@ -1760,9 +1760,10 @@ async function openAdminPanel() { if (!state.user || state.user.role !== 'admin'
 function closeAdminPanel() { document.getElementById('adminModal').classList.remove('open'); if (!isAnyModalOpen()) document.body.style.overflow = ''; }
 function switchAdminTab(tab) {
  document.querySelectorAll('.admin-tab').forEach(t=>t.classList.toggle('active',t.dataset.atab===tab));
- const ids={dashboard:'adminDashboard',withdrawals:'adminWithdrawals',requests:'adminRequests',users:'adminUsers',partners:'adminPartners',analytics:'adminAnalytics'};
+ const ids={dashboard:'adminDashboard',withdrawals:'adminWithdrawals',requests:'adminRequests',finance:'adminFinance',users:'adminUsers',partners:'adminPartners',analytics:'adminAnalytics'};
  Object.entries(ids).forEach(([key,id])=>document.getElementById(id)?.classList.toggle('hidden',key!==tab));
  if(tab==='partners')loadPartnerAdmin();
+ if(tab==='finance')loadAdminTransactions();
 }
 
 async function loadAdminData() {
@@ -1774,9 +1775,10 @@ async function loadAdminData() {
         api('/api/admin/users'),
         api('/api/admin/requests'),
         api('/api/admin/stats'),
-        api('/api/admin/withdrawals')
+        api('/api/admin/withdrawals'),
+        api('/api/admin/transactions')
     ]);
-    const [usersResult, requestsResult, statsResult, withdrawalsResult] = results;
+    const [usersResult, requestsResult, statsResult, withdrawalsResult, financeResult] = results;
 
     if (usersResult.status === 'fulfilled') {
         const data = usersResult.value;
@@ -1823,6 +1825,16 @@ async function loadAdminData() {
         const dashboard = document.getElementById('dashboardStats');
         if (dashboard) dashboard.innerHTML = '<div class="admin-empty">Не удалось загрузить статистику. Проверьте права, API и логи сервера.</div>';
         console.error('[Admin] Ошибка загрузки статистики:', statsResult.reason);
+    }
+
+    if (financeResult.status === 'fulfilled') {
+        state.adminTransactions = Array.isArray(financeResult.value?.transactions) ? financeResult.value.transactions : [];
+        renderAdminTransactions(financeResult.value?.totals || {});
+    } else {
+        state.adminTransactions = [];
+        const financeList = document.getElementById('adminTransactionsList');
+        if (financeList) financeList.innerHTML = '<div class="admin-empty">Не удалось загрузить финансовую историю.</div>';
+        console.error('[Admin] Ошибка загрузки финансов:', financeResult.reason);
     }
 
     if (withdrawalsResult.status === 'fulfilled') {
@@ -1908,7 +1920,11 @@ function renderAdminRequests() {
     const contactHtml = contactRequests.map(r => {
         const dateStr = new Date(Number(r.createdAt) || 0).toLocaleString('ru-RU');
         const details = [['Проект',r.project],['Услуга',r.service],['Бюджет',r.budget],['Способ связи',r.contactMethod],['Контакт',r.contactDetail],['Референсы',r.reference],['Промокод',r.promo_code],['Скидка',r.discount_percent ? (r.discount_percent+'%') : ''],['Email аккаунта',r.userEmail]].filter(([,v]) => String(v || '').trim());
-        return `<div class="request-card"><div class="request-head"><div class="admin-user-avatar">✉</div><div class="request-info"><div class="request-name">${escapeHtml(r.name || 'Без имени')}</div><div class="request-role">Заявка с сайта #${Number(r.id)}</div><div class="request-date">${escapeHtml(dateStr)}</div></div></div><div style="display:grid;gap:6px;margin-top:12px">${details.map(([label,value]) => `<div><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}</div>`).join('')}</div><div class="request-actions"><button class="admin-act-btn" onclick="openContactRequest(${Number(r.id)})"><i class="fas fa-eye"></i> Подробности</button></div></div>`;
+const statusLabels = {new:'Новая',accepted:'Принята',in_progress:'В работе',waiting:'Ожидает ответа',completed:'Завершена',rejected:'Отклонена',archived:'В архиве'};
+        const status = r.status || 'new';
+        const guestLabel = r.accountLinked ? 'Аккаунт привязан' : 'Гостевая заявка · имя не подтверждено';
+        const statusOptions = Object.entries(statusLabels).map(([value,label])=>`<option value="${value}" ${status===value?'selected':''}>${label}</option>`).join('');
+        return `<div class="request-card"><div class="request-head"><div class="admin-user-avatar">✉</div><div class="request-info"><div class="request-name">${escapeHtml(r.name || 'Без имени')}</div><div class="request-role">Заявка с сайта #${Number(r.id)}</div><div class="request-date">${escapeHtml(dateStr)} · ${escapeHtml(guestLabel)}</div></div></div><div style="display:grid;gap:6px;margin-top:12px">${details.map(([label,value]) => `<div><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}</div>`).join('')}</div><div class="request-actions"><button class="admin-act-btn" onclick="openContactRequest(${Number(r.id)})"><i class="fas fa-eye"></i> Подробности</button><select aria-label="Статус заявки" onchange="setContactRequestStatus(${Number(r.id)},this.value)" class="pas-request-status">${statusOptions}</select><button class="admin-act-btn danger" onclick="archiveContactRequest(${Number(r.id)})"><i class="fas fa-box-archive"></i> Убрать</button></div></div>`;
     }).join('');
     list.innerHTML = (roleHtml ? '<h3 style="margin:16px 0 10px">Заявки на роли</h3>' + roleHtml : '') +
         (contactHtml ? '<h3 style="margin:24px 0 10px">Заявки с сайта</h3>' + contactHtml : '') ||
@@ -1928,6 +1944,39 @@ async function openContactRequest(id) {
         ];
         window.alert(lines.join('\\n'));
     } catch (err) { showToast('❌ ' + err.message, 'error'); }
+}
+
+
+async function setContactRequestStatus(id,status){
+ try{await api(`/api/admin/requests/${Number(id)}`,{method:'PATCH',body:{status}});showToast('Статус заявки обновлён');await loadAdminData();}
+ catch(e){showToast('Не удалось изменить заявку: '+e.message,'error');}
+}
+async function archiveContactRequest(id){
+ if(!confirm('Убрать заявку в архив? История сохранится.'))return;
+ try{await api(`/api/admin/requests/${Number(id)}`,{method:'DELETE'});showToast('Заявка перемещена в архив');await loadAdminData();}
+ catch(e){showToast('Не удалось убрать заявку: '+e.message,'error');}
+}
+async function loadAdminTransactions(){
+ const el=document.getElementById('adminTransactionsList');if(el)el.innerHTML='<div class="admin-empty">Загружаем финансовую историю…</div>';
+ try{const data=await api('/api/admin/transactions');state.adminTransactions=data.transactions||[];renderAdminTransactions(data.totals||{});}
+ catch(e){if(el)el.innerHTML='<div class="admin-empty">Ошибка загрузки: '+escapeHtml(e.message)+'</div>';}
+}
+function renderAdminTransactions(totals={}){
+ const el=document.getElementById('adminTransactionsList');if(!el)return;
+ const totalIn=Number(totals.totalIn||0)/100,totalOut=Number(totals.totalOut||0)/100;
+ const rows=state.adminTransactions||[];
+ el.innerHTML=`<div class="pas-finance-summary"><div><small>Пополнения без исключённых</small><strong>${totalIn.toLocaleString('ru-RU')} ₽</strong></div><div><small>Списания без исключённых</small><strong>${totalOut.toLocaleString('ru-RU')} ₽</strong></div><div><small>Исключено операций</small><strong>${Number(totals.excludedCount||0)}</strong></div></div><div class="pas-finance-filters"><input id="pasFinanceSearch" placeholder="Поиск по пользователю или операции"><select id="pasFinanceType"><option value="">Все операции</option><option value="in">Пополнения</option><option value="out">Списания</option></select><select id="pasFinanceExcluded"><option value="all">Все</option><option value="active">Учитываемые</option><option value="excluded">Исключённые</option></select><button class="admin-act-btn" onclick="filterAdminTransactions()">Применить</button></div><div class="pas-finance-rows">${rows.map(t=>`<article class="pas-finance-row ${t.excluded?'is-excluded':''}"><div><strong>${escapeHtml(t.title)}</strong><small>${escapeHtml(t.userName)} · ${escapeHtml(t.userEmail)} · ${new Date(t.createdAt).toLocaleString('ru-RU')}</small>${t.excluded?'<small>Исключено: '+escapeHtml(t.exclusionReason)+'</small>':''}</div><b class="${t.type==='in'?'is-in':'is-out'}">${t.type==='in'?'+':'−'}${(Number(t.amount)/100).toLocaleString('ru-RU')} ₽</b><button class="admin-act-btn ${t.excluded?'primary':'danger'}" onclick="toggleTransactionExcluded(${Number(t.id)},${!t.excluded})">${t.excluded?'Вернуть в учёт':'Исключить'}</button></article>`).join('')||'<div class="admin-empty">Операций пока нет</div>'}</div>`;
+}
+async function filterAdminTransactions(){
+ const q=document.getElementById('pasFinanceSearch')?.value||'',type=document.getElementById('pasFinanceType')?.value||'',excluded=document.getElementById('pasFinanceExcluded')?.value||'all';
+ try{const data=await api('/api/admin/transactions?'+new URLSearchParams({q,type,excluded}));state.adminTransactions=data.transactions||[];renderAdminTransactions(data.totals||{});}
+ catch(e){showToast('Ошибка фильтрации: '+e.message,'error');}
+}
+async function toggleTransactionExcluded(id,excluded){
+ let reason='';
+ if(excluded){reason=prompt('Почему операцию нужно исключить из статистики?')||'';if(!reason.trim())return;}
+ try{await api(`/api/admin/transactions/${Number(id)}/exclusion`,{method:'PATCH',body:{excluded,reason}});showToast(excluded?'Операция исключена из статистики':'Операция снова учитывается');await filterAdminTransactions();}
+ catch(e){showToast('Не удалось изменить операцию: '+e.message,'error');}
 }
 
 function openAdminUsersFromStats(filter) {

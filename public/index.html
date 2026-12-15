@@ -26,6 +26,7 @@
     <link rel="stylesheet" href="/css/paw-upgrade.css?v=20261025-inquiry-dropdowns" />
     <link rel="stylesheet" href="/css/mobile.css?v=20261104-compact-actions" />
     <link rel="stylesheet" href="/css/holiday.css?v=20261128-winter-v1" />
+    <link rel="stylesheet" href="/css/pas-v4.css?v=20261215-1" />
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -637,6 +638,7 @@
             <button class="admin-tab active" data-atab="dashboard" onclick="switchAdminTab('dashboard')"><i class="fas fa-chart-line"></i> Статистика</button>
             <button class="admin-tab" data-atab="withdrawals" onclick="switchAdminTab('withdrawals')"><i class="fas fa-money-check-alt"></i> Выплаты <span class="admin-badge" id="wdCount">0</span></button>
             <button class="admin-tab" data-atab="requests" onclick="switchAdminTab('requests')"><i class="fas fa-bell"></i> Заявки <span class="admin-badge" id="reqCount">0</span></button>
+            <button class="admin-tab" data-atab="finance" onclick="switchAdminTab('finance')"><i class="fas fa-wallet"></i> Финансы</button>
             <button class="admin-tab" data-atab="users" onclick="switchAdminTab('users')"><i class="fas fa-users"></i> Пользователи</button>
             <button class="admin-tab" data-atab="partners" onclick="switchAdminTab('partners')"><i class="fas fa-handshake"></i> Партнёры</button>
             <button class="admin-tab" data-atab="analytics" onclick="switchAdminTab('analytics')"><i class="fas fa-chart-pie"></i> Аналитика</button>
@@ -644,6 +646,7 @@
         <div class="admin-panel" id="adminDashboard"><div id="dashboardStats"></div></div>
         <div class="admin-panel hidden" id="adminWithdrawals"><div id="withdrawalsList"></div></div>
         <div class="admin-panel hidden" id="adminRequests"><div id="requestsList"></div></div>
+        <div class="admin-panel hidden" id="adminFinance"><div id="adminTransactionsList"></div></div>
         <div class="admin-panel hidden" id="adminUsers">
             <div class="admin-search"><i class="fas fa-search"></i><input type="text" id="userSearch" placeholder="Поиск..." oninput="renderAdminUsers()" /></div>
             <div id="usersList"></div>
@@ -757,6 +760,7 @@
 <script src="/js/service-details.js?v=20261128-ru-en"></script>
 <script src="/js/currency.js?v=20261128-usd-display"></script>
 <script src="/js/i18n.js?v=20261128-api-errors"></script>
+<script src="/js/pas-v4.js?v=20261215-1" defer></script>
 <script src="/js/analytics.js" defer></script>
 </body>
 </html>
