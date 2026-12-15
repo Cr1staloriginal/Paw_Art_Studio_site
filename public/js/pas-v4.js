@@ -9,7 +9,7 @@
     if(!res.ok)throw new Error(data.error||('Ошибка '+res.status));
     return data;
   };
-  let chatId=null,pollHandle=null,loading=false;
+  let chatId=null,myId=null,pollHandle=null,loading=false;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function mount(){
     if(document.getElementById('pasSupportLauncher'))return;
@@ -33,7 +33,7 @@
   async function ensureChat(){
     if(chatId||loading)return;loading=true;
     const box=document.getElementById('pasSupportMessages'),hint=document.getElementById('pasSupportHint');
-    try{const data=await api('/api/support/chat',{method:'POST',body:{}});chatId=data.chatId;if(hint)hint.textContent='Обычно отвечаем в рабочее время.';await loadMessages();}
+    try{const data=await api('/api/support/chat',{method:'POST',body:{}});chatId=data.chatId;myId=Number(data.userId)||null;if(hint)hint.textContent='Обычно отвечаем в рабочее время.';await loadMessages();}
     catch(e){if(box)box.innerHTML='<p class="pas-support-empty">'+esc(e.message)+'</p>';}
     finally{loading=false;}
   }
@@ -44,7 +44,7 @@
       box.scrollTop=box.scrollHeight;
     }catch(e){console.warn('[PAS support chat]',e.message);}
   }
-  function currentUserId(){try{const raw=localStorage.getItem('paw_user');if(raw)return Number(JSON.parse(raw).id)||-1;}catch{}return -1;}
+  function currentUserId(){return myId||-1;}
   async function send(event){
     event.preventDefault();const input=document.getElementById('pasSupportInput'),button=event.submitter,text=(input?.value||'').trim();if(!text||!chatId)return;
     if(button)button.disabled=true;
