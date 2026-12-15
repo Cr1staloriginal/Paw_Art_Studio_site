@@ -1568,7 +1568,7 @@ function optionalRequestUser(req) {
   } catch { return null; }
 }
 
-app.post('/api/requests', (req, res) => {
+app.post('/api/requests', authRateLimit({windowMs:60*60*1000,max:8}), (req, res) => {
   try {
     const b = req.body || {};
     const v = {
