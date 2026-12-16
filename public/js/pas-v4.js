@@ -32,10 +32,18 @@
     const role=typeof state!=='undefined'&&state.user?String(state.user.role||''):'';
     if(['admin','manager','executor'].includes(role)){if(launcher)launcher.hidden=true;panel.hidden=true;return;}
     if(!token()){if(typeof window.openAuth==='function')window.openAuth();else alert('Войдите в аккаунт, чтобы написать в поддержку.');return;}
-    panel.hidden=false;ensureChat();startPolling();
+    panel.hidden=false;
+    if(launcher)launcher.hidden=true;
+    ensureChat();startPolling();
   }
   async function toggle(){const panel=document.getElementById('pasSupportPanel');if(!panel)return;if(panel.hidden)openSupportChat();else close();}
-  function close(){const p=document.getElementById('pasSupportPanel');if(p)p.hidden=true;stopPolling();}
+  function close(){
+    const p=document.getElementById('pasSupportPanel'),launcher=document.getElementById('pasSupportLauncher');
+    if(p)p.hidden=true;
+    const role=typeof state!=='undefined'&&state.user?String(state.user.role||''):'';
+    if(launcher)launcher.hidden=['admin','manager','executor'].includes(role);
+    stopPolling();
+  }
   function setFormEnabled(enabled){
     const input=document.getElementById('pasSupportInput'),button=document.querySelector('#pasSupportForm button[type="submit"]');
     if(input)input.disabled=!enabled;
