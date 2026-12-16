@@ -26,8 +26,14 @@
     document.getElementById('pasSupportClose').addEventListener('click',close);
     document.getElementById('pasSupportForm').addEventListener('submit',send);
   }
-  function openSupportChat(){const panel=document.getElementById('pasSupportPanel');if(!panel)return;if(!token()){if(typeof window.openAuth==='function')window.openAuth();else alert('Войдите в аккаунт, чтобы написать в поддержку.');return;}
-    panel.hidden=false;ensureChat();startPolling();document.getElementById('pasSupportInput')?.focus();}
+  function openSupportChat(){
+    const panel=document.getElementById('pasSupportPanel'),launcher=document.getElementById('pasSupportLauncher');
+    if(!panel)return;
+    const role=typeof state!=='undefined'&&state.user?String(state.user.role||''):'';
+    if(['admin','manager','executor'].includes(role)){if(launcher)launcher.hidden=true;panel.hidden=true;return;}
+    if(!token()){if(typeof window.openAuth==='function')window.openAuth();else alert('Войдите в аккаунт, чтобы написать в поддержку.');return;}
+    panel.hidden=false;ensureChat();startPolling();
+  }
   async function toggle(){const panel=document.getElementById('pasSupportPanel');if(!panel)return;if(panel.hidden)openSupportChat();else close();}
   function close(){const p=document.getElementById('pasSupportPanel');if(p)p.hidden=true;stopPolling();}
   function setFormEnabled(enabled){
