@@ -57,13 +57,21 @@ test('PAS 4 request workflow, finance exclusions and manager chat', async t => {
   stats=await request('/api/admin/stats',{token:adminToken});
   assert.equal(stats.data.money.totalIn,12500);
 
+  // Если менеджеров нет, обращение должно попасть главному администратору.
+  db.prepare("UPDATE users SET role='executor' WHERE email='manager@pas4.local'").run();
   const support=await request('/api/support/chat',{method:'POST',token:clientToken,body:{}});
   assert.equal(support.status,200,JSON.stringify(support.data));
   assert.ok(support.data.chatId);
   const sent=await request('/api/chats/'+support.data.chatId+'/messages',{method:'POST',token:clientToken,body:{text:'Здравствуйте, нужна помощь'}});
   assert.equal(sent.status,201,JSON.stringify(sent.data));
-  const history=await request('/api/chats/'+support.data.chatId+'/messages',{token:managerToken});
+  const history=await request('/api/chats/'+support.data.chatId+'/messages',{token:adminToken});
   assert.equal(history.status,200);
   assert.equal(history.data.messages.length,1);
   assert.equal(history.data.messages[0].text,'Здравствуйте, нужна помощь');
+  const reply=await request('/api/chats/'+support.data.chatId+'/messages',{method:'POST',token:adminToken,body:{text:'Здравствуйте! Чем можем помочь?'}});
+  assert.equal(reply.status,201,JSON.stringify(reply.data));
+  const clientHistory=await request('/api/chats/'+support.data.chatId+'/messages',{token:clientToken});
+  assert.equal(clientHistory.status,200);
+  assert.equal(clientHistory.data.messages.length,2);
+  assert.equal(clientHistory.data.messages[1].text,'Здравствуйте! Чем можем помочь?');
 });
