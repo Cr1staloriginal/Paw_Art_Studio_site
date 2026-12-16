@@ -33,7 +33,7 @@
   async function ensureChat(){
     if(chatId||loading)return;loading=true;
     const box=document.getElementById('pasSupportMessages'),hint=document.getElementById('pasSupportHint');
-    try{const data=await api('/api/support/chat',{method:'POST',body:{}});chatId=data.chatId;myId=Number(data.userId)||null;if(hint)hint.textContent='Сообщение отправлено. Вам ответит первый освободившийся менеджер.';await loadMessages();}
+    try{const data=await api('/api/support/chat',{method:'POST',body:{}});chatId=data.chatId;myId=Number(data.userId)||null;if(hint)hint.textContent='Напишите ваш вопрос — вам ответит первый освободившийся менеджер.';await loadMessages();}
     catch(e){if(box)box.innerHTML='<p class="pas-support-empty">'+esc(e.message)+'</p>';}
     finally{loading=false;}
   }
@@ -48,7 +48,7 @@
   async function send(event){
     event.preventDefault();const input=document.getElementById('pasSupportInput'),button=event.submitter,text=(input?.value||'').trim();if(!text||!chatId)return;
     if(button)button.disabled=true;
-    try{await api('/api/chats/'+chatId+'/messages',{method:'POST',body:{text}});input.value='';await loadMessages();}
+    try{await api('/api/chats/'+chatId+'/messages',{method:'POST',body:{text}});input.value='';const hint=document.getElementById('pasSupportHint');if(hint)hint.textContent='Сообщение отправлено. Менеджер ответит здесь, как только освободится.';await loadMessages();}
     catch(e){const hint=document.getElementById('pasSupportHint');if(hint)hint.textContent=e.message;}
     finally{if(button)button.disabled=false;}
   }
