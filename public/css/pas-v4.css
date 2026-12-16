@@ -1,6 +1,6 @@
 /* Paw Art Studio 4.0 */
 .pas-support-launcher{position:fixed;right:max(22px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));z-index:1100;display:flex;align-items:center;gap:10px;padding:13px 18px;border:1px solid rgba(255,255,255,.22);border-radius:999px;background:linear-gradient(120deg,#ec4899,#9b5de5);color:#fff;font:700 14px Inter,Arial,sans-serif;box-shadow:0 12px 38px rgba(170,62,185,.38);cursor:pointer}
-.pas-support-icon{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:rgba(255,255,255,.2);font-size:17px}
+.pas-support-icon{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:rgba(255,255,255,.2);font-size:17px;font-style:normal}
 .pas-support-panel{position:fixed;right:max(22px,env(safe-area-inset-right));bottom:88px;z-index:1101;width:min(370px,calc(100vw - 28px));height:min(540px,calc(100dvh - 120px));min-height:320px;display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(215,139,255,.45);border-radius:20px;background:#171020;color:#f8f2ff;box-shadow:0 20px 70px rgba(0,0,0,.48)}
 .pas-support-panel[hidden]{display:none}
 .pas-support-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 18px;background:linear-gradient(120deg,rgba(236,72,153,.22),rgba(139,92,246,.22));border-bottom:1px solid rgba(255,255,255,.1)}
