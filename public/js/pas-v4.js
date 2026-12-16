@@ -27,8 +27,9 @@
     document.getElementById('pasSupportClose').addEventListener('click',close);
     document.getElementById('pasSupportForm').addEventListener('submit',send);
   }
-  async function toggle(){const panel=document.getElementById('pasSupportPanel');if(!panel)return;if(!token()){if(typeof window.openAuth==='function')window.openAuth();else alert('Войдите в аккаунт, чтобы написать менеджеру.');return;}
-    panel.hidden=!panel.hidden;if(!panel.hidden){await ensureChat();startPolling();document.getElementById('pasSupportInput')?.focus();}else stopPolling();}
+  function openSupportChat(){const panel=document.getElementById('pasSupportPanel');if(!panel)return;if(!token()){if(typeof window.openAuth==='function')window.openAuth();else alert('Войдите в аккаунт, чтобы написать в поддержку.');return;}
+    panel.hidden=false;ensureChat();startPolling();document.getElementById('pasSupportInput')?.focus();}
+  async function toggle(){const panel=document.getElementById('pasSupportPanel');if(!panel)return;if(panel.hidden)openSupportChat();else close();}
   function close(){const p=document.getElementById('pasSupportPanel');if(p)p.hidden=true;stopPolling();}
   async function ensureChat(){
     if(chatId||loading)return;loading=true;
@@ -54,5 +55,6 @@
   }
   function startPolling(){stopPolling();pollHandle=setInterval(loadMessages,5000);}
   function stopPolling(){if(pollHandle){clearInterval(pollHandle);pollHandle=null;}}
+  window.openSupportChat=openSupportChat;
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
 })();
