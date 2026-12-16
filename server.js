@@ -2738,8 +2738,12 @@ app.post('/api/chats/:chatId/messages', auth, (req,res) => {
 });
 
 app.post('/api/support/chat', auth, (req,res) => {
-  try{const uid=Number(req.user.id),m=db.prepare("SELECT id,name,avatar FROM users WHERE id<>? AND role IN ('manager','admin') ORDER BY CASE role WHEN 'manager' THEN 0 ELSE 1 END,is_root DESC,id ASC LIMIT 1").get(uid);
-    if(!m)return res.status(503).json({error:'Сейчас нет доступного менеджера. Напишите на почту студии.'});
+  try{
+    const uid=Number(req.user.id);
+    // Сначала направляем обращение менеджеру, а если менеджеров нет — главному администратору.
+    // Главный администратор создаётся при запуске сервера, поэтому клиент не остаётся без адресата.
+    const m=db.prepare("SELECT id,name,avatar FROM users WHERE id<>? AND (role IN ('manager','admin') OR is_root=1) ORDER BY CASE WHEN role='manager' THEN 0 WHEN is_root=1 THEN 1 ELSE 2 END,id ASC LIMIT 1").get(uid);
+    if(!m)return res.status(503).json({error:'Не удалось подключить поддержку. Попробуйте открыть чат немного позже.'});
     const a=Math.min(uid,Number(m.id)),b=Math.max(uid,Number(m.id));let c=db.prepare('SELECT id FROM chats WHERE user_a=? AND user_b=? AND project_id IS NULL').get(a,b);
     if(!c){const x=db.prepare('INSERT INTO chats(user_a,user_b,project_id,created_at) VALUES(?,?,NULL,?)').run(a,b,Date.now());c={id:Number(x.lastInsertRowid)};}
     return res.json({chatId:Number(c.id),userId:uid,manager:{id:Number(m.id),name:m.name||'Менеджер',avatar:m.avatar||null}});
