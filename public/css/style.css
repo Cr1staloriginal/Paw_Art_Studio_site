@@ -64,6 +64,9 @@ header.scrolled { border-bottom-color: #1f1224; background: rgba(13, 8, 16, 0.95
 .user-box { display: flex; align-items: center; gap: 8px; position: relative; }
 .balance-chip { display: inline-flex; align-items: center; gap: 7px; background: rgba(34, 211, 238, 0.1); border: 1px solid rgba(34, 211, 238, 0.35); color: var(--accent-3); padding: 8px 14px; border-radius: 40px; font-weight: 700; font-size: 0.88rem; cursor: pointer; font-family: inherit; transition: all 0.2s; -webkit-tap-highlight-color: transparent; }
 .balance-chip:hover { background: rgba(34, 211, 238, 0.2); transform: translateY(-1px); }
+.support-chip { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 0 12px; border-radius: 24px; background: rgba(168, 85, 247, 0.16); border: 1px solid rgba(192, 132, 252, 0.5); color: #e9c8ff; cursor: pointer; font: 700 0.8rem inherit; white-space: nowrap; transition: all 0.2s; -webkit-tap-highlight-color: transparent; }
+.support-chip i { font-size: 1rem; }
+.support-chip:hover { background: rgba(168, 85, 247, 0.3); border-color: #c084fc; transform: translateY(-1px); }
 .chat-chip { position: relative; width: 38px; height: 38px; border-radius: 50%; background: rgba(34, 211, 238, 0.12); border: 1px solid rgba(34, 211, 238, 0.35); color: var(--accent-3); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; -webkit-tap-highlight-color: transparent; }
 .chat-chip:hover { background: var(--accent-3); color: #0d0810; }
 .chat-chip-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; border-radius: 10px; background: var(--accent); color: #fff; font-size: 0.65rem; font-weight: 800; display: flex; align-items: center; justify-content: center; padding: 0 5px; border: 2px solid var(--bg); }
