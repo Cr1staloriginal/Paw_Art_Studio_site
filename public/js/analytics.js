@@ -21,7 +21,11 @@
     const os = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Mac OS/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'Other';
     return {deviceType,browser,os};
   };
-  let sessionId = null, visitorId = null, lastActivity = Date.now(), lastPage = '';
+  let sessionId = null;
+  let visitorId = null;
+  let lastActivity = Date.now();
+  let lastPage = '';
+  let started = false;
   const session = () => {
     const now = Date.now();
     const saved = Number(sessionStorage.getItem(SESSION_KEY + ':time') || 0);
@@ -88,7 +92,8 @@
   };
   // Сбор включается только после явного согласия посетителя.
   const start = () => {
-    if (localStorage.getItem(CONSENT_KEY) !== 'yes') return;
+    if (started || localStorage.getItem(CONSENT_KEY) !== 'yes') return;
+    started = true;
     send('pageview');
     lastPage = location.pathname;
     const nativeFetch = window.fetch.bind(window);
