@@ -62,7 +62,8 @@
         <div class="nav-user">
             <button class="btn-login" id="loginBtn" onclick="openAuth()"><i class="fas fa-user"></i> Войти</button>
             <div class="user-box hidden" id="userBox">
-                <button class="chat-chip" onclick="openMessenger()" title="Сообщения"><i class="fas fa-comments"></i><span class="chat-chip-badge hidden" id="chatBadge">0</span></button>
+                <button class="support-chip" type="button" onclick="openSupportChat()" title="Открыть чат поддержки" aria-label="Открыть чат поддержки"><i class="fas fa-headset" aria-hidden="true"></i><span>Поддержка</span></button>
+                <button class="chat-chip" type="button" onclick="openMessenger()" title="Личные сообщения" aria-label="Открыть личные сообщения"><i class="fas fa-comments"></i><span class="chat-chip-badge hidden" id="chatBadge">0</span></button>
                 <button class="balance-chip" onclick="openDashboard()" title="Кабинет"><i class="fas fa-wallet"></i> <span id="balanceChip">0 ₽</span></button>
                 <button class="admin-btn hidden" id="adminBtn" onclick="openAdminPanel()" title="Админ"><i class="fas fa-shield-alt"></i></button>
                 <button class="avatar" id="userAvatar" onclick="toggleUserMenu()"><span id="userInitial">U</span></button>
@@ -760,7 +761,7 @@
 <script src="/js/service-details.js?v=20261128-ru-en"></script>
 <script src="/js/currency.js?v=20261128-usd-display"></script>
 <script src="/js/i18n.js?v=20261128-api-errors"></script>
-<script src="/js/pas-v4.js?v=20261215-1" defer></script>
+<script src="/js/pas-v4.js?v=20261216-support-entry" defer></script>
 <script src="/js/analytics.js" defer></script>
 </body>
 </html>
