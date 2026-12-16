@@ -15,7 +15,7 @@
     if(document.getElementById('pasSupportLauncher'))return;
     const root=document.createElement('div');root.id='pasSupportRoot';
     root.innerHTML=`
-      <button id="pasSupportLauncher" class="pas-support-launcher" type="button" aria-label="Открыть чат с менеджером"><span class="pas-support-icon">✦</span><span>Написать в поддержку</span></button>
+      <button id="pasSupportLauncher" class="pas-support-launcher" type="button" title="Открыть чат поддержки" aria-label="Открыть чат поддержки"><i class="fas fa-headset pas-support-icon" aria-hidden="true"></i><span>Чат поддержки</span></button>
       <section id="pasSupportPanel" class="pas-support-panel" aria-label="Чат с поддержкой" hidden>
         <header class="pas-support-head"><div><strong>Поддержка Paw Art Studio</strong><small>Ответим на вопросы о заказах и работе студии</small></div><button id="pasSupportClose" type="button" aria-label="Закрыть чат">×</button></header>
         <div id="pasSupportMessages" class="pas-support-messages"><p class="pas-support-empty">Здравствуйте! Напишите ваш вопрос — вам ответит первый освободившийся менеджер.</p></div>
