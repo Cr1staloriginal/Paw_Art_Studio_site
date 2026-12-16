@@ -76,3 +76,6 @@ button,input,select,textarea{max-width:100%}
 .pas-support-inline-error{align-self:center;max-width:90%;margin:8px 0;padding:8px 11px;border:1px solid rgba(248,113,113,.3);border-radius:10px;background:rgba(248,113,113,.08);color:#ffc1c1;font-size:11px;text-align:center}
 .pas-support-form input:disabled,.pas-support-form button:disabled{opacity:.55;cursor:wait}
 .pas-support-head small{max-width:270px;line-height:1.45}
+
+/* Do not cover the personal messenger composer with the support widget. */
+.messenger.open ~ #pasSupportRoot{display:none!important}
