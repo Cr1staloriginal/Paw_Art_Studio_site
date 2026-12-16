@@ -17,10 +17,9 @@
     root.innerHTML=`
       <button id="pasSupportLauncher" class="pas-support-launcher" type="button" title="Открыть чат поддержки" aria-label="Открыть чат поддержки"><i class="fas fa-headset pas-support-icon" aria-hidden="true"></i><span>Чат поддержки</span></button>
       <section id="pasSupportPanel" class="pas-support-panel" aria-label="Чат с поддержкой" hidden>
-        <header class="pas-support-head"><div><strong>Поддержка Paw Art Studio</strong><small>Ответим на вопросы о заказах и работе студии</small></div><button id="pasSupportClose" type="button" aria-label="Закрыть чат">×</button></header>
-        <div id="pasSupportMessages" class="pas-support-messages"><p class="pas-support-empty">Здравствуйте! Напишите ваш вопрос — вам ответит первый освободившийся менеджер.</p></div>
-        <form id="pasSupportForm" class="pas-support-form"><input id="pasSupportInput" maxlength="2000" autocomplete="off" placeholder="Напишите ваш вопрос…" required><button type="submit" aria-label="Отправить">➤</button></form>
-        <p id="pasSupportHint" class="pas-support-hint">Войдите в аккаунт, чтобы отправить сообщение.</p>
+        <header class="pas-support-head"><div><strong>Поддержка Paw Art Studio</strong><small>Напишите ваш вопрос — вам ответит первый освободившийся менеджер.</small></div><button id="pasSupportClose" type="button" aria-label="Закрыть чат">×</button></header>
+        <div id="pasSupportMessages" class="pas-support-messages" aria-live="polite"><p class="pas-support-empty">Напишите ваш вопрос — вам ответит первый освободившийся менеджер.</p></div>
+        <form id="pasSupportForm" class="pas-support-form"><input id="pasSupportInput" maxlength="2000" autocomplete="off" placeholder="Напишите сообщение…" required disabled><button type="submit" aria-label="Отправить" disabled>➤</button></form>
       </section>`;
     document.body.appendChild(root);
     document.getElementById('pasSupportLauncher').addEventListener('click',toggle);
@@ -31,12 +30,32 @@
     panel.hidden=false;ensureChat();startPolling();document.getElementById('pasSupportInput')?.focus();}
   async function toggle(){const panel=document.getElementById('pasSupportPanel');if(!panel)return;if(panel.hidden)openSupportChat();else close();}
   function close(){const p=document.getElementById('pasSupportPanel');if(p)p.hidden=true;stopPolling();}
+  function setFormEnabled(enabled){
+    const input=document.getElementById('pasSupportInput'),button=document.querySelector('#pasSupportForm button[type="submit"]');
+    if(input)input.disabled=!enabled;
+    if(button)button.disabled=!enabled;
+  }
+  function showConnectionError(){
+    const box=document.getElementById('pasSupportMessages');
+    if(!box)return;
+    box.innerHTML='<div class="pas-support-error"><p>Сейчас не удалось подключить чат. Попробуйте ещё раз чуть позже.</p><button type="button" id="pasSupportRetry">Повторить подключение</button></div>';
+    document.getElementById('pasSupportRetry')?.addEventListener('click',()=>{box.innerHTML='<p class="pas-support-empty">Подключаем чат…</p>';ensureChat();});
+  }
   async function ensureChat(){
-    if(chatId||loading)return;loading=true;
-    const box=document.getElementById('pasSupportMessages'),hint=document.getElementById('pasSupportHint');
-    try{const data=await api('/api/support/chat',{method:'POST',body:{}});chatId=data.chatId;myId=Number(data.userId)||null;if(hint)hint.textContent='Напишите ваш вопрос — вам ответит первый освободившийся менеджер.';await loadMessages();}
-    catch(e){if(box)box.innerHTML='<p class="pas-support-empty">'+esc(e.message)+'</p>';}
-    finally{loading=false;}
+    if(chatId||loading)return;loading=true;setFormEnabled(false);
+    const box=document.getElementById('pasSupportMessages');
+    if(box)box.innerHTML='<p class="pas-support-empty">Подключаем чат…</p>';
+    try{
+      const data=await api('/api/support/chat',{method:'POST',body:{}});
+      if(!data.chatId)throw new Error('Сервер не вернул идентификатор чата');
+      chatId=Number(data.chatId);myId=Number(data.userId)||null;
+      setFormEnabled(true);
+      await loadMessages();
+      document.getElementById('pasSupportInput')?.focus();
+    }catch(e){
+      console.warn('[PAS support chat] Не удалось подключить чат:',e.message);
+      showConnectionError();
+    }finally{loading=false;}
   }
   async function loadMessages(){
     if(!chatId)return;
@@ -47,11 +66,17 @@
   }
   function currentUserId(){return myId||-1;}
   async function send(event){
-    event.preventDefault();const input=document.getElementById('pasSupportInput'),button=event.submitter,text=(input?.value||'').trim();if(!text||!chatId)return;
+    event.preventDefault();const input=document.getElementById('pasSupportInput'),button=event.submitter,text=(input?.value||'').trim();if(!text||!chatId||loading)return;
     if(button)button.disabled=true;
-    try{await api('/api/chats/'+chatId+'/messages',{method:'POST',body:{text}});input.value='';const hint=document.getElementById('pasSupportHint');if(hint)hint.textContent='Сообщение отправлено. Менеджер ответит здесь, как только освободится.';await loadMessages();}
-    catch(e){const hint=document.getElementById('pasSupportHint');if(hint)hint.textContent=e.message;}
-    finally{if(button)button.disabled=false;}
+    try{
+      await api('/api/chats/'+chatId+'/messages',{method:'POST',body:{text}});
+      input.value='';
+      await loadMessages();
+    }catch(e){
+      console.warn('[PAS support chat] Не удалось отправить сообщение:',e.message);
+      const box=document.getElementById('pasSupportMessages');
+      if(box){const error=document.createElement('p');error.className='pas-support-inline-error';error.textContent='Не удалось отправить сообщение. Проверьте подключение и попробуйте ещё раз.';box.appendChild(error);box.scrollTop=box.scrollHeight;}
+    }finally{if(button)button.disabled=false;}
   }
   function startPolling(){stopPolling();pollHandle=setInterval(loadMessages,5000);}
   function stopPolling(){if(pollHandle){clearInterval(pollHandle);pollHandle=null;}}
