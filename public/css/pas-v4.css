@@ -66,3 +66,13 @@ button,input,select,textarea{max-width:100%}
   .pas-finance-summary>div{padding:10px}
   .pas-finance-summary strong{font-size:15px}
 }
+
+
+/* Support chat: clear connection states and compact feedback. */
+.pas-support-error{margin:auto;max-width:290px;text-align:center;color:#d9c9e6;font-size:13px;line-height:1.55}
+.pas-support-error p{margin:0 0 14px}
+.pas-support-error button{border:1px solid rgba(214,123,243,.55);border-radius:999px;padding:10px 16px;background:linear-gradient(120deg,#ec4899,#9b5de5);color:#fff;font:600 12px Inter,Arial,sans-serif;cursor:pointer}
+.pas-support-error button:hover{filter:brightness(1.08)}
+.pas-support-inline-error{align-self:center;max-width:90%;margin:8px 0;padding:8px 11px;border:1px solid rgba(248,113,113,.3);border-radius:10px;background:rgba(248,113,113,.08);color:#ffc1c1;font-size:11px;text-align:center}
+.pas-support-form input:disabled,.pas-support-form button:disabled{opacity:.55;cursor:wait}
+.pas-support-head small{max-width:270px;line-height:1.45}
