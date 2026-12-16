@@ -15,12 +15,12 @@
     if(document.getElementById('pasSupportLauncher'))return;
     const root=document.createElement('div');root.id='pasSupportRoot';
     root.innerHTML=`
-      <button id="pasSupportLauncher" class="pas-support-launcher" type="button" aria-label="Открыть чат с менеджером"><span class="pas-support-icon">✦</span><span>Написать менеджеру</span></button>
-      <section id="pasSupportPanel" class="pas-support-panel" aria-label="Чат с менеджером" hidden>
-        <header class="pas-support-head"><div><strong>Менеджер Paw Art Studio</strong><small>Поможем с заказом и вопросами</small></div><button id="pasSupportClose" type="button" aria-label="Закрыть чат">×</button></header>
-        <div id="pasSupportMessages" class="pas-support-messages"><p class="pas-support-empty">Откройте чат, чтобы начать общение.</p></div>
-        <form id="pasSupportForm" class="pas-support-form"><input id="pasSupportInput" maxlength="2000" autocomplete="off" placeholder="Напишите сообщение…" required><button type="submit" aria-label="Отправить">➤</button></form>
-        <p id="pasSupportHint" class="pas-support-hint">Для переписки необходимо войти в аккаунт.</p>
+      <button id="pasSupportLauncher" class="pas-support-launcher" type="button" aria-label="Открыть чат с менеджером"><span class="pas-support-icon">✦</span><span>Написать в поддержку</span></button>
+      <section id="pasSupportPanel" class="pas-support-panel" aria-label="Чат с поддержкой" hidden>
+        <header class="pas-support-head"><div><strong>Поддержка Paw Art Studio</strong><small>Ответим на вопросы о заказах и работе студии</small></div><button id="pasSupportClose" type="button" aria-label="Закрыть чат">×</button></header>
+        <div id="pasSupportMessages" class="pas-support-messages"><p class="pas-support-empty">Здравствуйте! Напишите ваш вопрос — вам ответит первый освободившийся менеджер.</p></div>
+        <form id="pasSupportForm" class="pas-support-form"><input id="pasSupportInput" maxlength="2000" autocomplete="off" placeholder="Напишите ваш вопрос…" required><button type="submit" aria-label="Отправить">➤</button></form>
+        <p id="pasSupportHint" class="pas-support-hint">Войдите в аккаунт, чтобы отправить сообщение.</p>
       </section>`;
     document.body.appendChild(root);
     document.getElementById('pasSupportLauncher').addEventListener('click',toggle);
@@ -33,14 +33,14 @@
   async function ensureChat(){
     if(chatId||loading)return;loading=true;
     const box=document.getElementById('pasSupportMessages'),hint=document.getElementById('pasSupportHint');
-    try{const data=await api('/api/support/chat',{method:'POST',body:{}});chatId=data.chatId;myId=Number(data.userId)||null;if(hint)hint.textContent='Обычно отвечаем в рабочее время.';await loadMessages();}
+    try{const data=await api('/api/support/chat',{method:'POST',body:{}});chatId=data.chatId;myId=Number(data.userId)||null;if(hint)hint.textContent='Сообщение отправлено. Вам ответит первый освободившийся менеджер.';await loadMessages();}
     catch(e){if(box)box.innerHTML='<p class="pas-support-empty">'+esc(e.message)+'</p>';}
     finally{loading=false;}
   }
   async function loadMessages(){
     if(!chatId)return;
     try{const data=await api('/api/chats/'+chatId+'/messages');const box=document.getElementById('pasSupportMessages');if(!box)return;
-      box.innerHTML=(data.messages||[]).map(m=>'<div class="pas-support-message '+(Number(m.senderId)===currentUserId()?'mine':'')+'"><p>'+esc(m.text)+'</p><time>'+new Date(Number(m.createdAt)).toLocaleString('ru-RU',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})+'</time></div>').join('')||'<p class="pas-support-empty">Напишите менеджеру — мы ответим здесь.</p>';
+      box.innerHTML=(data.messages||[]).map(m=>'<div class="pas-support-message '+(Number(m.senderId)===currentUserId()?'mine':'')+'"><p>'+esc(m.text)+'</p><time>'+new Date(Number(m.createdAt)).toLocaleString('ru-RU',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})+'</time></div>').join('')||'<p class="pas-support-empty">Напишите ваш вопрос — вам ответит первый освободившийся менеджер.</p>';
       box.scrollTop=box.scrollHeight;
     }catch(e){console.warn('[PAS support chat]',e.message);}
   }
