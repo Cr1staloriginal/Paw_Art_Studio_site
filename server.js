@@ -411,6 +411,8 @@ function safeAddColumn(table, column, definition) {
 // Миграции старой таблицы заявок на вывод: не все действующие базы
 // были созданы с актуальной схемой withdrawals.
 safeAddColumn('withdrawals', 'card_number', 'TEXT');
+safeAddColumn('withdrawals', 'bank_name', 'TEXT');
+safeAddColumn('withdrawals', 'details_confirmed_at', 'INTEGER');
 safeAddColumn('withdrawals', 'admin_comment', 'TEXT');
 safeAddColumn('withdrawals', 'reviewed_at', 'INTEGER');
 safeAddColumn('withdrawals', 'reviewed_by', 'INTEGER');
@@ -809,6 +811,8 @@ function withdrawalRow(w) {
     status: w.status,
     comment: w.comment,
     cardNumber: w.card_number,
+    bankName: w.bank_name,
+    detailsConfirmedAt: w.details_confirmed_at,
     adminComment: w.admin_comment,
     createdAt: w.created_at,
     reviewedAt: w.reviewed_at,
@@ -1435,7 +1439,7 @@ app.post('/api/wallet/withdraw', auth, (req, res) => {
   if (!user || user.role !== 'executor')
     return res.status(403).json({ error: 'Вывод средств доступен только исполнителям заказов' });
 
-  const { amount, cardNumber } = req.body || {};
+  const { amount, cardNumber, bankName, detailsConfirmed } = req.body || {};
   const numericAmount = Number(amount);
   if (!Number.isFinite(numericAmount) || numericAmount < 1 || Math.round(numericAmount * 100) !== numericAmount * 100)
     return res.status(400).json({ error: 'Укажите сумму не менее 1 ₽ с точностью до копеек' });
@@ -1443,6 +1447,11 @@ app.post('/api/wallet/withdraw', auth, (req, res) => {
   const cleanCard = String(cardNumber || '').replace(/[\s-]/g, '');
   if (!/^\d{16,19}$/.test(cleanCard))
     return res.status(400).json({ error: 'Укажите корректный номер карты (16–19 цифр)' });
+  const cleanBank = String(bankName || '').trim().replace(/\s+/g, ' ');
+  if (cleanBank.length < 2 || cleanBank.length > 80)
+    return res.status(400).json({ error: 'Укажите название банка (от 2 до 80 символов)' });
+  if (detailsConfirmed !== true)
+    return res.status(400).json({ error: 'Подтвердите, что все указанные данные верны' });
 
   // Списание и создание заявки выполняются атомарно: параллельные запросы
   // не смогут зарезервировать одну и ту же сумму несколько раз.
@@ -1455,8 +1464,9 @@ app.post('/api/wallet/withdraw', auth, (req, res) => {
         error.status = 400;
         throw error;
       }
-      const info = db.prepare("INSERT INTO withdrawals (user_id, amount, status, card_number, created_at) VALUES (?, ?, 'pending', ?, ?)")
-        .run(userId, amountKopecks, cleanCard, Date.now());
+      const now = Date.now();
+      const info = db.prepare("INSERT INTO withdrawals (user_id, amount, status, card_number, bank_name, details_confirmed_at, created_at) VALUES (?, ?, 'pending', ?, ?, ?, ?)")
+        .run(userId, amountKopecks, cleanCard, cleanBank, now, now);
       return info.lastInsertRowid;
     });
     const wdId = createWithdrawal();
