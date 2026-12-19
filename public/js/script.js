@@ -33,7 +33,7 @@ async function api(path, options = {}) {
     const res = await fetch(API + path, { ...options, headers, body: isForm ? options.body : (options.body ? JSON.stringify(options.body) : undefined) });
     let data = null;
     try { data = await res.json(); } catch {}
-    if (!res.ok) { const err = new Error(data?.error || `Ошибка ${res.status}`); err.status = res.status; throw err; }
+    if (!res.ok) { const err = new Error(data?.message || data?.error || `Ошибка ${res.status}`); err.status = res.status; throw err; }
     return data;
 }
 
@@ -869,7 +869,7 @@ function openWithdraw() {
 function closeMoney() { document.getElementById('moneyModal').classList.remove('open'); if (!isAnyModalOpen()) document.body.style.overflow = ''; }
 function setMoney(n) { document.getElementById('moneyAmount').value = n; }
 async function submitMoney() {
-    if (!state.user) return;
+    if (!state.user) return openAuth();
     const amount = Number(document.getElementById('moneyAmount').value);
     if (!amount || isNaN(amount) || amount <= 0) return showToast('⚠️ Введите сумму', 'error');
     if (amount < 1) return showToast('⚠️ Минимум 1 ₽', 'error');
@@ -883,6 +883,7 @@ async function submitMoney() {
             if (!/^\d{16,19}$/.test(cardNumber)) { showToast('⚠️ Введите номер карты из 16–19 цифр', 'error'); btn.disabled = false; return; }
             if (bankName.length < 2 || bankName.length > 80) { showToast('⚠️ Укажите название банка', 'error'); btn.disabled = false; return; }
             if (!detailsConfirmed) { showToast('⚠️ Подтвердите правильность указанных данных', 'error'); btn.disabled = false; return; }
+            btn.textContent = 'Отправляем заявку…';
             const { user } = await api('/api/wallet/withdraw', { method: 'POST', body: { amount, cardNumber, bankName, detailsConfirmed } });
             state.user = user; updateUI(); closeMoney(); await loadDashboardData();
             showToast(`⏳ Заявка на вывод отправлена`);
@@ -1907,15 +1908,18 @@ function renderAdminWithdrawals() {
     }).join('');
 }
 async function approveWithdrawal(id) {
-    const confirmation = prompt('Сначала вручную переведите деньги по указанным реквизитам. После успешного перевода введите подтверждение: ПЕРЕВЕДЕНО');
-    if (confirmation !== 'ПЕРЕВЕДЕНО') return;
-    const adminComment = prompt('Комментарий к выплате (необязательно):', 'Перевод выполнен вручную');
-    if (adminComment === null) return;
+    const button = document.querySelector(`.withdrawal-card button[onclick="approveWithdrawal(${Number(id)})"]`);
+    if (button?.disabled) return;
+    if (!window.confirm('Перед подтверждением убедитесь, что перевод действительно выполнен вручную по реквизитам из заявки. Отметить выплату как выполненную?')) return;
+    if (button) { button.disabled = true; button.dataset.originalText = button.textContent; button.textContent = 'Обрабатываем…'; }
     try {
-        await api(`/api/admin/withdrawals/${id}/approve`, { method: 'POST', body: { adminComment } });
+        await api(`/api/admin/withdrawals/${Number(id)}/approve`, { method: 'POST', body: { adminComment: 'Перевод выполнен вручную' } });
         showToast('✅ Выплата отмечена как выполненная');
         await loadAdminData();
-    } catch (err) { showToast('❌ ' + err.message, 'error'); }
+    } catch (err) {
+        showToast('❌ ' + err.message, 'error');
+        if (button) { button.disabled = false; button.textContent = button.dataset.originalText || 'Подтвердить перевод'; }
+    }
 }
 async function rejectWithdrawal(id) {
     const adminComment = prompt('Причина отклонения:', '');
