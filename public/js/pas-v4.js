@@ -29,8 +29,6 @@
   function openSupportChat(){
     const panel=document.getElementById('pasSupportPanel'),launcher=document.getElementById('pasSupportLauncher');
     if(!panel)return;
-    const role=typeof state!=='undefined'&&state.user?String(state.user.role||''):'';
-    if(['admin','manager','executor'].includes(role)){if(launcher)launcher.hidden=true;panel.hidden=true;return;}
     if(!token()){if(typeof window.openAuth==='function')window.openAuth();else alert('Войдите в аккаунт, чтобы написать в поддержку.');return;}
     panel.hidden=false;
     if(launcher)launcher.hidden=true;
@@ -40,8 +38,6 @@
   function close(){
     const p=document.getElementById('pasSupportPanel'),launcher=document.getElementById('pasSupportLauncher');
     if(p)p.hidden=true;
-    const role=typeof state!=='undefined'&&state.user?String(state.user.role||''):'';
-    if(launcher)launcher.hidden=['admin','manager','executor'].includes(role);
     stopPolling();
   }
   function setFormEnabled(enabled){
@@ -61,7 +57,7 @@
     if(box)box.innerHTML='<p class="pas-support-empty">Подключаем чат…</p>';
     try{
       const data=await api('/api/support/chat',{method:'POST',body:{}});
-      if(!data.chatId)throw new Error('Сервер не вернул идентификатор чата');
+      if(!data.chatId||!Number.isSafeInteger(Number(data.chatId))||Number(data.chatId)<=0)throw new Error('Сервер не вернул корректный идентификатор чата');
       chatId=Number(data.chatId);myId=Number(data.userId)||null;
       setFormEnabled(true);
       await loadMessages();
