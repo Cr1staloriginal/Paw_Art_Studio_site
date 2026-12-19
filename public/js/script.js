@@ -1895,16 +1895,48 @@ function renderAdminDashboard() {
         </div>`;
 }
 function renderAdminWithdrawals() {
-    const list = document.getElementById('withdrawalsList'); const badge = document.getElementById('wdCount'); if (!list) return;
-    const pending = state.adminWithdrawals.filter(w => w.status === 'pending'); badge.textContent = pending.length;
-    if (!state.adminWithdrawals.length) { list.innerHTML = '<div class="admin-empty">💸 Нет заявок</div>'; return; }
+    const list = document.getElementById('withdrawalsList');
+    const badge = document.getElementById('wdCount');
+    if (!list) return;
+    const pending = state.adminWithdrawals.filter(w => w.status === 'pending');
+    if (badge) badge.textContent = pending.length;
+    if (!state.adminWithdrawals.length) {
+        list.innerHTML = '<div class="admin-empty">💸 Нет заявок</div>';
+        return;
+    }
     list.innerHTML = state.adminWithdrawals.map(w => {
         const cls = WD_STATUS_CLASS[w.status] || 'status-review';
-        const av = w.user.avatar ? `<img src="${escapeHtml(w.user.avatar)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : escapeHtml(w.user.name.charAt(0).toUpperCase());
-        const actions = w.status === 'pending' ? `<div class="request-actions" style="margin-top:10px"><button class="admin-act-btn primary" onclick="approveWithdrawal(${w.id})"><i class="fas fa-check"></i> Подтвердить перевод</button><button class="admin-act-btn danger" onclick="rejectWithdrawal(${w.id})"><i class="fas fa-times"></i> Отклонить</button></div>` : '';
-        const card = w.cardNumber ? `<div class="wd-date">💳 ${escapeHtml(w.cardNumber)}</div>` : '';
-        const bank = w.bankName ? `<div class="wd-date">🏦 Банк: ${escapeHtml(w.bankName)}</div>` : '';
-        return `<div class="withdrawal-card ${w.status === 'pending' ? 'pending' : ''}"><div class="wd-head"><div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0"><div class="admin-user-avatar" style="width:36px;height:36px;font-size:0.9rem">${av}</div><div style="min-width:0;flex:1"><div class="wd-user">${escapeHtml(w.user.name)}</div><div class="wd-email">${escapeHtml(w.user.email)}</div></div></div><div class="wd-amount">${formatMoney(w.amount)}</div><span class="project-status ${cls}">${WD_STATUS[w.status]}</span></div>${card}${bank}<div class="wd-date">Создано: ${formatDateTime(w.createdAt)}</div>${w.reviewedAt ? `<div class="wd-date">Рассмотрено: ${formatDateTime(w.reviewedAt)}</div>` : ''}${(w.adminComment || w.comment) ? `<div class="wd-comment">💬 ${escapeHtml(w.adminComment || w.comment)}</div>` : ''}${actions}</div>`;
+        const avatar = w.user.avatar
+            ? `<img src="${escapeHtml(w.user.avatar)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`
+            : escapeHtml((w.user.name || '?').charAt(0).toUpperCase());
+        const actions = w.status === 'pending'
+            ? `<div class="request-actions wd-actions" style="margin-top:12px">
+                <button class="admin-act-btn primary" onclick="approveWithdrawal(${w.id})"><i class="fas fa-check"></i> Подтвердить перевод</button>
+                <button class="admin-act-btn danger" onclick="rejectWithdrawal(${w.id})"><i class="fas fa-times"></i> Отклонить</button>
+              </div>`
+            : '';
+        const card = w.cardNumber ? `<div class="wd-detail">💳 <span>${escapeHtml(w.cardNumber)}</span></div>` : '';
+        const bank = w.bankName ? `<div class="wd-detail">🏦 <span>Банк: ${escapeHtml(w.bankName)}</span></div>` : '';
+        return `<article class="withdrawal-card ${w.status === 'pending' ? 'pending' : ''}">
+            <div class="wd-user-row">
+                <div class="admin-user-avatar wd-avatar">${avatar}</div>
+                <div class="wd-identity">
+                    <div class="wd-user">${escapeHtml(w.user.name || 'Без имени')}</div>
+                    <div class="wd-email">${escapeHtml(w.user.email || 'Email не указан')}</div>
+                </div>
+            </div>
+            <div class="wd-summary">
+                <strong class="wd-amount">${formatMoney(w.amount)}</strong>
+                <span class="project-status ${cls}">${WD_STATUS[w.status] || 'Статус неизвестен'}</span>
+            </div>
+            <div class="wd-details">
+                ${card}${bank}
+                <div class="wd-detail">Создано: <span>${formatDateTime(w.createdAt)}</span></div>
+                ${w.reviewedAt ? `<div class="wd-detail">Рассмотрено: <span>${formatDateTime(w.reviewedAt)}</span></div>` : ''}
+                ${(w.adminComment || w.comment) ? `<div class="wd-comment">💬 ${escapeHtml(w.adminComment || w.comment)}</div>` : ''}
+            </div>
+            ${actions}
+        </article>`;
     }).join('');
 }
 async function approveWithdrawal(id) {
