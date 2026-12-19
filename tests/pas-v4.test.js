@@ -60,9 +60,15 @@ test('PAS 4 request workflow, finance exclusions and manager chat', async t => {
   // Выплаты: подтверждение закрывает заявку один раз и фиксирует расход.
   db.prepare("INSERT INTO users(name,email,password,role,email_verified,balance,created_at) VALUES('PAS Executor','executor@pas4.local',?,'executor',1,25000,?)").run(bcrypt.hashSync('ExecutorPass123',8),Date.now());
   const executorToken=await login('executor@pas4.local','ExecutorPass123');
-  const createdWithdrawal=await request('/api/wallet/withdraw',{method:'POST',token:executorToken,body:{amount:100,cardNumber:'4111111111111111'}});
+  const missingBank=await request('/api/wallet/withdraw',{method:'POST',token:executorToken,body:{amount:100,cardNumber:'4111111111111111',detailsConfirmed:true}});
+  assert.equal(missingBank.status,400);
+  const missingConfirmation=await request('/api/wallet/withdraw',{method:'POST',token:executorToken,body:{amount:100,cardNumber:'4111111111111111',bankName:'Т-Банк'}});
+  assert.equal(missingConfirmation.status,400);
+  const createdWithdrawal=await request('/api/wallet/withdraw',{method:'POST',token:executorToken,body:{amount:100,cardNumber:'4111111111111111',bankName:'Т-Банк',detailsConfirmed:true}});
   assert.equal(createdWithdrawal.status,200,JSON.stringify(createdWithdrawal.data));
   const withdrawalId=createdWithdrawal.data.withdrawal.id;
+  assert.equal(createdWithdrawal.data.withdrawal.bankName,'Т-Банк');
+  assert.ok(createdWithdrawal.data.withdrawal.detailsConfirmedAt);
   assert.equal(createdWithdrawal.data.user.balance,15000);
   const approved=await request('/api/admin/withdrawals/'+withdrawalId+'/approve',{method:'POST',token:adminToken,body:{adminComment:'Перевод выполнен вручную'}});
   assert.equal(approved.status,200,JSON.stringify(approved.data));
@@ -71,7 +77,7 @@ test('PAS 4 request workflow, finance exclusions and manager chat', async t => {
   const withdrawalTx=await request('/api/wallet/transactions',{token:executorToken});
   assert.equal(withdrawalTx.data.transactions.filter(x=>x.title==='Вывод средств').length,1);
 
-  const rejectedWithdrawal=await request('/api/wallet/withdraw',{method:'POST',token:executorToken,body:{amount:50,cardNumber:'4111111111111111'}});
+  const rejectedWithdrawal=await request('/api/wallet/withdraw',{method:'POST',token:executorToken,body:{amount:50,cardNumber:'4111111111111111',bankName:'Т-Банк',detailsConfirmed:true}});
   assert.equal(rejectedWithdrawal.status,200,JSON.stringify(rejectedWithdrawal.data));
   const rejected=await request('/api/admin/withdrawals/'+rejectedWithdrawal.data.withdrawal.id+'/reject',{method:'POST',token:adminToken,body:{adminComment:'Тестовое отклонение'}});
   assert.equal(rejected.status,200,JSON.stringify(rejected.data));
