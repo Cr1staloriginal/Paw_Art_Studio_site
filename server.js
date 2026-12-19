@@ -721,32 +721,44 @@ app.post('/api/analytics/collect', (req, res) => {
 
 app.get('/api/admin/analytics/overview', auth, adminOnly, (req, res) => {
   const now = Date.now();
-  const from = Math.max(0, Number(req.query.from) || now - 30*86400000);
-  const to = Math.min(now + 86400000, Number(req.query.to) || now);
+  const parseBound = (value, fallback) => {
+    if (value === undefined || value === null || value === '') return fallback;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? Math.trunc(parsed) : fallback;
+  };
+  const from = Math.max(0, parseBound(req.query.from, now - 30 * 86400000));
+  const to = Math.min(now, Math.max(from, parseBound(req.query.to, now)));
   const sessions = db.prepare('SELECT COUNT(*) n FROM analytics_sessions WHERE started_at BETWEEN ? AND ?').get(from,to).n;
   const visitors = db.prepare('SELECT COUNT(DISTINCT visitor_id) n FROM analytics_sessions WHERE started_at BETWEEN ? AND ?').get(from,to).n;
-  const pageViews = db.prepare(`SELECT COUNT(*) n FROM analytics_events WHERE event_type='pageview' AND created_at BETWEEN ? AND ?`).get(from,to).n;
-  const conversions = db.prepare(`SELECT COUNT(*) n FROM analytics_events WHERE event_type='conversion' AND created_at BETWEEN ? AND ?`).get(from,to).n;
-  const active = db.prepare('SELECT COUNT(*) n FROM analytics_sessions WHERE last_seen_at>=?').get(now-5*60000).n;
-  const avgDuration = db.prepare('SELECT AVG(MIN(last_seen_at-started_at,86400000)) n FROM analytics_sessions WHERE started_at BETWEEN ? AND ?').get(from,to).n || 0;
+  const pageViews = db.prepare("SELECT COUNT(*) n FROM analytics_events WHERE event_type='pageview' AND created_at BETWEEN ? AND ?").get(from,to).n;
+  const conversions = db.prepare("SELECT COUNT(*) n FROM analytics_events WHERE event_type='conversion' AND created_at BETWEEN ? AND ?").get(from,to).n;
+  const active = db.prepare('SELECT COUNT(*) n FROM analytics_sessions WHERE started_at BETWEEN ? AND ? AND last_seen_at>=?').get(from,to,now-5*60000).n;
+  const avgDuration = db.prepare('SELECT AVG(MIN(MAX(last_seen_at-started_at,0),86400000)) n FROM analytics_sessions WHERE started_at BETWEEN ? AND ?').get(from,to).n || 0;
   const devices = db.prepare('SELECT device_type label,COUNT(*) value FROM analytics_sessions WHERE started_at BETWEEN ? AND ? GROUP BY device_type ORDER BY value DESC').all(from,to);
   const sources = db.prepare(`SELECT COALESCE(NULLIF(utm_source,''),NULLIF(referrer_host,''),'Прямой заход') label,COUNT(*) value
     FROM analytics_sessions WHERE started_at BETWEEN ? AND ? GROUP BY label ORDER BY value DESC LIMIT 15`).all(from,to);
-  const pages = db.prepare(`SELECT page_path label,COUNT(*) value FROM analytics_events WHERE event_type='pageview' AND created_at BETWEEN ? AND ? GROUP BY page_path ORDER BY value DESC LIMIT 15`).all(from,to);
-  const clicks = db.prepare(`SELECT COALESCE(NULLIF(target,''),NULLIF(event_name,''),'Элемент') label,COUNT(*) value
-    FROM analytics_events WHERE event_type='click' AND created_at BETWEEN ? AND ? GROUP BY label ORDER BY value DESC LIMIT 20`).all(from,to);
-  const conversionActions = db.prepare(`SELECT COALESCE(NULLIF(event_name,''),'Действие') label,COUNT(*) value
-    FROM analytics_events WHERE event_type='conversion' AND created_at BETWEEN ? AND ? GROUP BY label ORDER BY value DESC LIMIT 20`).all(from,to);
-  const timeline = db.prepare(`SELECT strftime('%Y-%m-%d',started_at/1000,'unixepoch') day,COUNT(*) sessions
-    FROM analytics_sessions WHERE started_at BETWEEN ? AND ? GROUP BY day ORDER BY day`).all(from,to);
+  const pages = db.prepare("SELECT page_path label,COUNT(*) value FROM analytics_events WHERE event_type='pageview' AND created_at BETWEEN ? AND ? GROUP BY page_path ORDER BY value DESC LIMIT 15").all(from,to);
+  const clicks = db.prepare("SELECT COALESCE(NULLIF(target,''),NULLIF(event_name,''),'Элемент') label,COUNT(*) value FROM analytics_events WHERE event_type='click' AND created_at BETWEEN ? AND ? GROUP BY label ORDER BY value DESC LIMIT 20").all(from,to);
+  const conversionActions = db.prepare("SELECT COALESCE(NULLIF(event_name,''),'Действие') label,COUNT(*) value FROM analytics_events WHERE event_type='conversion' AND created_at BETWEEN ? AND ? GROUP BY label ORDER BY value DESC LIMIT 20").all(from,to);
+  const timeline = db.prepare("SELECT strftime('%Y-%m-%d',started_at/1000,'unixepoch') day,COUNT(*) sessions FROM analytics_sessions WHERE started_at BETWEEN ? AND ? GROUP BY day ORDER BY day").all(from,to);
   res.set('Cache-Control','no-store').json({period:{from,to},totals:{sessions:Number(sessions),visitors:Number(visitors),pageViews:Number(pageViews),conversions:Number(conversions),active:Number(active),avgDurationMs:Math.round(avgDuration)},devices,sources,pages,clicks,conversionActions,timeline});
 });
 
 app.get('/api/admin/analytics/sessions', auth, adminOnly, (req, res) => {
   const limit = Math.max(1,Math.min(100,Number(req.query.limit)||50));
   const offset = Math.max(0,Number(req.query.offset)||0);
+  const fromValue = req.query.from === undefined ? null : Number(req.query.from);
+  const toValue = req.query.to === undefined ? null : Number(req.query.to);
+  if ((fromValue !== null && !Number.isFinite(fromValue)) || (toValue !== null && !Number.isFinite(toValue))) {
+    return res.status(400).json({error:'Некорректный период аналитики'});
+  }
+  const clauses = [];
+  const params = [];
+  if (fromValue !== null) { clauses.push('started_at>=?'); params.push(Math.max(0,Math.trunc(fromValue))); }
+  if (toValue !== null) { clauses.push('started_at<=?'); params.push(Math.max(0,Math.trunc(toValue))); }
+  const where = clauses.length ? 'WHERE ' + clauses.join(' AND ') : '';
   const rows = db.prepare(`SELECT id,visitor_id,started_at,last_seen_at,ended_at,page_views,device_type,browser,os,screen,referrer_host,landing_path,utm_source,utm_medium,utm_campaign
-    FROM analytics_sessions ORDER BY started_at DESC LIMIT ? OFFSET ?`).all(limit,offset);
+    FROM analytics_sessions ${where} ORDER BY started_at DESC LIMIT ? OFFSET ?`).all(...params,limit,offset);
   res.set('Cache-Control','no-store').json({sessions:rows});
 });
 
