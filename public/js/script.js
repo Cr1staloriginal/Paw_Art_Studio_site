@@ -819,7 +819,14 @@ function renderTransactions() {
 function renderUserWithdrawals() {
     const list = document.getElementById('userWithdrawalsList'); if (!list) return;
     if (!state.userWithdrawals.length) { list.innerHTML = '<div class="tx-empty">Пока нет заявок</div>'; return; }
-    list.innerHTML = state.userWithdrawals.map(w => { const cls = WD_STATUS_CLASS[w.status] || 'status-review'; const commentText = w.adminComment || w.comment; const comment = commentText ? `<div class="wd-comment">💬 ${escapeHtml(commentText)}</div>` : ''; const card = w.cardNumber ? `<div class="wd-date">💳 ${escapeHtml(w.cardNumber)}</div>` : ''; return `<div class="withdrawal-card"><div class="wd-head"><div class="wd-amount">${formatMoney(w.amount)}</div><span class="project-status ${cls}">${WD_STATUS[w.status]}</span></div>${card}<div class="wd-date">Создано: ${formatDateTime(w.createdAt)}</div>${w.reviewedAt ? `<div class="wd-date">Рассмотрено: ${formatDateTime(w.reviewedAt)}</div>` : ''}${comment}</div>`; }).join('');
+    list.innerHTML = state.userWithdrawals.map(w => {
+        const cls = WD_STATUS_CLASS[w.status] || 'status-review';
+        const commentText = w.adminComment || w.comment;
+        const comment = commentText ? `<div class="wd-comment">💬 ${escapeHtml(commentText)}</div>` : '';
+        const card = w.cardNumber ? `<div class="wd-date">💳 ${escapeHtml(w.cardNumber)}</div>` : '';
+        const bank = w.bankName ? `<div class="wd-date">🏦 Банк: ${escapeHtml(w.bankName)}</div>` : '';
+        return `<div class="withdrawal-card"><div class="wd-head"><div class="wd-amount">${formatMoney(w.amount)}</div><span class="project-status ${cls}">${WD_STATUS[w.status]}</span></div>${card}${bank}<div class="wd-date">Создано: ${formatDateTime(w.createdAt)}</div>${w.reviewedAt ? `<div class="wd-date">Рассмотрено: ${formatDateTime(w.reviewedAt)}</div>` : ''}${comment}</div>`;
+    }).join('');
 }
 async function requestRole(role) {
     if (!state.user) return openAuth();
@@ -836,6 +843,8 @@ function openDeposit() {
     document.getElementById('moneySubmit').textContent = 'Перейти к оплате';
     document.getElementById('moneyAmount').value = '';
     document.getElementById('moneyCardBlock').classList.add('hidden');
+    document.getElementById('moneyBank').value = '';
+    document.getElementById('moneyDetailsConfirmed').checked = false;
     document.getElementById('moneyAmount').min = 1;
     document.getElementById('moneyModal').classList.add('open');
     document.body.style.overflow = 'hidden';
@@ -850,6 +859,8 @@ function openWithdraw() {
     document.getElementById('moneySubmit').textContent = 'Отправить заявку';
     document.getElementById('moneyAmount').value = '';
     document.getElementById('moneyCard').value = '';
+    document.getElementById('moneyBank').value = '';
+    document.getElementById('moneyDetailsConfirmed').checked = false;
     document.getElementById('moneyCardBlock').classList.remove('hidden');
     document.getElementById('moneyAmount').min = 1;
     document.getElementById('moneyModal').classList.add('open');
@@ -867,8 +878,12 @@ async function submitMoney() {
     try {
         if (state.moneyMode === 'withdraw') {
             const cardNumber = document.getElementById('moneyCard').value.replace(/[\s-]/g, '');
+            const bankName = document.getElementById('moneyBank').value.trim();
+            const detailsConfirmed = document.getElementById('moneyDetailsConfirmed').checked;
             if (!/^\d{16,19}$/.test(cardNumber)) { showToast('⚠️ Введите номер карты из 16–19 цифр', 'error'); btn.disabled = false; return; }
-            const { user } = await api('/api/wallet/withdraw', { method: 'POST', body: { amount, cardNumber } });
+            if (bankName.length < 2 || bankName.length > 80) { showToast('⚠️ Укажите название банка', 'error'); btn.disabled = false; return; }
+            if (!detailsConfirmed) { showToast('⚠️ Подтвердите правильность указанных данных', 'error'); btn.disabled = false; return; }
+            const { user } = await api('/api/wallet/withdraw', { method: 'POST', body: { amount, cardNumber, bankName, detailsConfirmed } });
             state.user = user; updateUI(); closeMoney(); await loadDashboardData();
             showToast(`⏳ Заявка на вывод отправлена`);
         } else {
@@ -1882,7 +1897,14 @@ function renderAdminWithdrawals() {
     const list = document.getElementById('withdrawalsList'); const badge = document.getElementById('wdCount'); if (!list) return;
     const pending = state.adminWithdrawals.filter(w => w.status === 'pending'); badge.textContent = pending.length;
     if (!state.adminWithdrawals.length) { list.innerHTML = '<div class="admin-empty">💸 Нет заявок</div>'; return; }
-    list.innerHTML = state.adminWithdrawals.map(w => { const cls = WD_STATUS_CLASS[w.status] || 'status-review'; const av = w.user.avatar ? `<img src="${escapeHtml(w.user.avatar)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : escapeHtml(w.user.name.charAt(0).toUpperCase()); const actions = w.status === 'pending' ? `<div class="request-actions" style="margin-top:10px"><button class="admin-act-btn primary" onclick="approveWithdrawal(${w.id})"><i class="fas fa-check"></i> Подтвердить перевод</button><button class="admin-act-btn danger" onclick="rejectWithdrawal(${w.id})"><i class="fas fa-times"></i> Отклонить</button></div>` : ''; const card = w.cardNumber ? `<div class="wd-date">💳 ${escapeHtml(w.cardNumber)}</div>` : ''; return `<div class="withdrawal-card ${w.status === 'pending' ? 'pending' : ''}"><div class="wd-head"><div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0"><div class="admin-user-avatar" style="width:36px;height:36px;font-size:0.9rem">${av}</div><div style="min-width:0;flex:1"><div class="wd-user">${escapeHtml(w.user.name)}</div><div class="wd-email">${escapeHtml(w.user.email)}</div></div></div><div class="wd-amount">${formatMoney(w.amount)}</div><span class="project-status ${cls}">${WD_STATUS[w.status]}</span></div>${card}<div class="wd-date">Создано: ${formatDateTime(w.createdAt)}</div>${w.reviewedAt ? `<div class="wd-date">Рассмотрено: ${formatDateTime(w.reviewedAt)}</div>` : ''}${(w.adminComment || w.comment) ? `<div class="wd-comment">💬 ${escapeHtml(w.adminComment || w.comment)}</div>` : ''}${actions}</div>`; }).join('');
+    list.innerHTML = state.adminWithdrawals.map(w => {
+        const cls = WD_STATUS_CLASS[w.status] || 'status-review';
+        const av = w.user.avatar ? `<img src="${escapeHtml(w.user.avatar)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : escapeHtml(w.user.name.charAt(0).toUpperCase());
+        const actions = w.status === 'pending' ? `<div class="request-actions" style="margin-top:10px"><button class="admin-act-btn primary" onclick="approveWithdrawal(${w.id})"><i class="fas fa-check"></i> Подтвердить перевод</button><button class="admin-act-btn danger" onclick="rejectWithdrawal(${w.id})"><i class="fas fa-times"></i> Отклонить</button></div>` : '';
+        const card = w.cardNumber ? `<div class="wd-date">💳 ${escapeHtml(w.cardNumber)}</div>` : '';
+        const bank = w.bankName ? `<div class="wd-date">🏦 Банк: ${escapeHtml(w.bankName)}</div>` : '';
+        return `<div class="withdrawal-card ${w.status === 'pending' ? 'pending' : ''}"><div class="wd-head"><div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0"><div class="admin-user-avatar" style="width:36px;height:36px;font-size:0.9rem">${av}</div><div style="min-width:0;flex:1"><div class="wd-user">${escapeHtml(w.user.name)}</div><div class="wd-email">${escapeHtml(w.user.email)}</div></div></div><div class="wd-amount">${formatMoney(w.amount)}</div><span class="project-status ${cls}">${WD_STATUS[w.status]}</span></div>${card}${bank}<div class="wd-date">Создано: ${formatDateTime(w.createdAt)}</div>${w.reviewedAt ? `<div class="wd-date">Рассмотрено: ${formatDateTime(w.reviewedAt)}</div>` : ''}${(w.adminComment || w.comment) ? `<div class="wd-comment">💬 ${escapeHtml(w.adminComment || w.comment)}</div>` : ''}${actions}</div>`;
+    }).join('');
 }
 async function approveWithdrawal(id) {
     const confirmation = prompt('Сначала вручную переведите деньги по указанным реквизитам. После успешного перевода введите подтверждение: ПЕРЕВЕДЕНО');
