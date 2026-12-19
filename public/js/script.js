@@ -1954,14 +1954,29 @@ async function approveWithdrawal(id) {
     }
 }
 async function rejectWithdrawal(id) {
-    const adminComment = prompt('Причина отклонения:', '');
-    if (adminComment === null) return;
+    const numericId = Number(id);
+    if (!Number.isSafeInteger(numericId) || numericId <= 0) return showToast('Некорректный номер заявки', 'error');
+    const button = document.querySelector(`.withdrawal-card button[onclick="rejectWithdrawal(${numericId})"]`);
+    if (button?.disabled) return;
+    if (!window.confirm('Отклонить заявку? Сумма будет возвращена на баланс пользователя.')) return;
+    if (button) { button.disabled = true; button.dataset.originalText = button.textContent; button.textContent = 'Обрабатываем…'; }
     try {
-        await api(`/api/admin/withdrawals/${id}/reject`, { method: 'POST', body: { adminComment } });
+        await api(`/api/admin/withdrawals/${numericId}/reject`, {
+            method: 'POST',
+            body: { adminComment: 'Отклонено администратором' }
+        });
         showToast('↩️ Заявка отклонена, деньги возвращены на баланс');
         await loadAdminData();
-    } catch (err) { showToast('❌ ' + err.message, 'error'); }
+    } catch (err) {
+        showToast('❌ ' + err.message, 'error');
+        if (button) { button.disabled = false; button.textContent = button.dataset.originalText || 'Отклонить'; }
+    }
 }
+// Явно публикуем обработчики для кнопок админ-панели, созданных через inline onclick.
+window.approveWithdrawal = approveWithdrawal;
+window.rejectWithdrawal = rejectWithdrawal;
+window.toggleTransactionExcluded = toggleTransactionExcluded;
+
 function renderAdminRequests() {
     const list = document.getElementById('requestsList');
     const badge = document.getElementById('reqCount');
@@ -2030,11 +2045,27 @@ async function filterAdminTransactions(){
  try{const data=await api('/api/admin/transactions?'+new URLSearchParams({q,type,excluded}));state.adminTransactions=data.transactions||[];renderAdminTransactions(data.totals||{});}
  catch(e){showToast('Ошибка фильтрации: '+e.message,'error');}
 }
-async function toggleTransactionExcluded(id,excluded){
- let reason='';
- if(excluded){reason=prompt('Почему операцию нужно исключить из статистики?')||'';if(!reason.trim())return;}
- try{await api(`/api/admin/transactions/${Number(id)}/exclusion`,{method:'PATCH',body:{excluded,reason}});showToast(excluded?'Операция исключена из статистики':'Операция снова учитывается');await filterAdminTransactions();}
- catch(e){showToast('Не удалось изменить операцию: '+e.message,'error');}
+async function toggleTransactionExcluded(id, excluded) {
+    const numericId = Number(id);
+    if (!Number.isSafeInteger(numericId) || numericId <= 0) return showToast('Некорректный ID операции', 'error');
+    const button = document.querySelector(`.pas-finance-row button[onclick="toggleTransactionExcluded(${numericId},${Boolean(excluded)})"]`);
+    if (button?.disabled) return;
+    if (excluded && !window.confirm('Скрыть эту операцию из финансовой статистики? Запись останется в истории, её можно будет вернуть в учёт.')) return;
+    if (button) { button.disabled = true; button.dataset.originalText = button.textContent; button.textContent = 'Сохраняем…'; }
+    try {
+        await api(`/api/admin/transactions/${numericId}/exclusion`, {
+            method: 'PATCH',
+            body: {
+                excluded: Boolean(excluded),
+                reason: excluded ? 'Скрыто из финансовой статистики администратором' : ''
+            }
+        });
+        showToast(excluded ? 'Операция скрыта из финансовой статистики' : 'Операция снова учитывается');
+        await filterAdminTransactions();
+    } catch (error) {
+        showToast('Не удалось изменить операцию: ' + error.message, 'error');
+        if (button) { button.disabled = false; button.textContent = button.dataset.originalText || (excluded ? 'Исключить' : 'Вернуть в учёт'); }
+    }
 }
 
 function openAdminUsersFromStats(filter) {
