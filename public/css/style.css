@@ -381,7 +381,10 @@ header.scrolled { border-bottom-color: #1f1224; background: rgba(13, 8, 16, 0.95
 .withdrawal-card { background: var(--bg-2); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; transition: border-color 0.3s; }
 .withdrawal-card.pending { border-color: rgba(250, 204, 21, 0.45); background: linear-gradient(135deg, rgba(250, 204, 21, 0.06) 0%, var(--bg-2) 100%); }
 .withdrawal-card:hover { border-color: var(--accent); }
-.wd-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+.wd-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; margin-bottom: 8px; min-width: 0; }
+.wd-head > div:first-child { min-width: 0; width: 100%; }
+.wd-head .wd-amount { margin-left: 0; }
+.wd-head .project-status { justify-self: end; grid-column: 2; }
 .wd-user { font-weight: 700; font-size: 0.92rem; margin-bottom: 2px; }
 .wd-email { font-size: 0.76rem; color: var(--text-mute); word-break: break-all; }
 .wd-amount { font-weight: 800; font-size: 1.1rem; color: var(--accent-light); margin-left: auto; white-space: nowrap; }
@@ -702,3 +705,19 @@ header .nav a.logo > img.logo-avatar {
 .chat-project{color:var(--text-mute);font-size:.76rem;margin:1px 0 3px}
 
 .chat-list{height:calc(100% - 94px)}
+
+
+/* Мобильная раскладка заявок на вывод: не сжимаем имя и email в узкую колонку. */
+@media (max-width: 600px) {
+  .admin-box { width: min(100% - 16px, 640px); max-width: 640px; padding-left: 14px; padding-right: 14px; }
+  .admin-panel, #withdrawalsList, .withdrawal-card { min-width: 0; width: 100%; box-sizing: border-box; }
+  .withdrawal-card { padding: 14px 12px; overflow: hidden; }
+  .wd-head { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }
+  .wd-head > div:first-child { grid-column: 1 / -1; }
+  .wd-head .wd-amount { grid-column: 1; grid-row: 2; justify-self: start; }
+  .wd-head .project-status { grid-column: 2; grid-row: 2; justify-self: end; white-space: normal; text-align: center; max-width: 100%; }
+  .wd-user { overflow-wrap: anywhere; word-break: normal; }
+  .wd-email { overflow-wrap: anywhere; word-break: break-word; }
+  .withdrawal-card .request-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .withdrawal-card .request-actions > * { width: 100%; min-width: 0; }
+}
