@@ -714,7 +714,13 @@
         <input type="number" id="moneyAmount" placeholder="0.00" step="0.01" min="1" />
         <div id="moneyCardBlock" class="hidden">
             <label>Номер карты для вывода</label>
-            <input type="text" id="moneyCard" inputmode="numeric" placeholder="0000 0000 0000 0000" maxlength="23" />
+            <input type="text" id="moneyCard" inputmode="numeric" placeholder="0000 0000 0000 0000" maxlength="23" autocomplete="off" />
+            <label for="moneyBank">Банк получателя</label>
+            <input type="text" id="moneyBank" placeholder="Например, Сбербанк, Т-Банк, ВТБ" maxlength="80" autocomplete="off" />
+            <label style="display:flex;align-items:flex-start;gap:10px;margin-top:14px;cursor:pointer;line-height:1.45;">
+                <input type="checkbox" id="moneyDetailsConfirmed" style="width:18px;height:18px;flex:0 0 18px;margin-top:2px;">
+                <span>Подтверждаю, что все указанные данные верны</span>
+            </label>
             <p style="font-size:0.8rem;color:var(--text-mute);margin-top:6px;">
                 Только для исполнителей. Администратор проверит заявку и вручную переведёт сумму на указанную карту. При отказе сумма вернётся на баланс.
             </p>
