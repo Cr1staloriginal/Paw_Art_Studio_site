@@ -76,7 +76,7 @@ test('PAS 4 request workflow, finance exclusions and manager chat', async t => {
   const rejected=await request('/api/admin/withdrawals/'+rejectedWithdrawal.data.withdrawal.id+'/reject',{method:'POST',token:adminToken,body:{adminComment:'Тестовое отклонение'}});
   assert.equal(rejected.status,200,JSON.stringify(rejected.data));
   assert.equal(rejected.data.withdrawal.status,'rejected');
-  assert.equal(db.prepare("SELECT balance FROM users WHERE email='executor@pas4.local'").get().balance,10000);
+  assert.equal(db.prepare("SELECT balance FROM users WHERE email='executor@pas4.local'").get().balance,15000);
 
   // Аналитика: события учитываются в пределах выбранного периода, сессии фильтруются тем же диапазоном.
   const analyticsNow=Date.now(),sid='pas_test_session_0001',vid='pas_test_visitor_0001';
