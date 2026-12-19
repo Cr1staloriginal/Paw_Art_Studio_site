@@ -701,7 +701,7 @@ app.post('/api/analytics/collect', (req, res) => {
           clean(body.utmSource || '', 100), clean(body.utmMedium || '', 100), clean(body.utmCampaign || '', 100)
         );
     } else {
-      db.prepare('UPDATE analytics_sessions SET last_seen_at=?, ended_at=NULL WHERE id=?').run(now, sessionId);
+      db.prepare('UPDATE analytics_sessions SET last_seen_at=?, ended_at=? WHERE id=?').run(now, body.ended === true ? now : null, sessionId);
     }
     if (type === 'pageview') db.prepare('UPDATE analytics_sessions SET page_views=page_views+1 WHERE id=?').run(sessionId);
     if (type !== 'heartbeat') {
@@ -733,7 +733,7 @@ app.get('/api/admin/analytics/overview', auth, adminOnly, (req, res) => {
   const pageViews = db.prepare("SELECT COUNT(*) n FROM analytics_events WHERE event_type='pageview' AND created_at BETWEEN ? AND ?").get(from,to).n;
   const conversions = db.prepare("SELECT COUNT(*) n FROM analytics_events WHERE event_type='conversion' AND created_at BETWEEN ? AND ?").get(from,to).n;
   const active = db.prepare('SELECT COUNT(*) n FROM analytics_sessions WHERE started_at BETWEEN ? AND ? AND last_seen_at>=?').get(from,to,now-5*60000).n;
-  const avgDuration = db.prepare('SELECT AVG(MIN(MAX(last_seen_at-started_at,0),86400000)) n FROM analytics_sessions WHERE started_at BETWEEN ? AND ?').get(from,to).n || 0;
+  const avgDuration = db.prepare('SELECT AVG(MIN(MAX(COALESCE(ended_at,last_seen_at)-started_at,0),86400000)) n FROM analytics_sessions WHERE started_at BETWEEN ? AND ?').get(from,to).n || 0;
   const devices = db.prepare('SELECT device_type label,COUNT(*) value FROM analytics_sessions WHERE started_at BETWEEN ? AND ? GROUP BY device_type ORDER BY value DESC').all(from,to);
   const sources = db.prepare(`SELECT COALESCE(NULLIF(utm_source,''),NULLIF(referrer_host,''),'Прямой заход') label,COUNT(*) value
     FROM analytics_sessions WHERE started_at BETWEEN ? AND ? GROUP BY label ORDER BY value DESC LIMIT 15`).all(from,to);
