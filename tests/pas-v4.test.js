@@ -57,6 +57,39 @@ test('PAS 4 request workflow, finance exclusions and manager chat', async t => {
   stats=await request('/api/admin/stats',{token:adminToken});
   assert.equal(stats.data.money.totalIn,12500);
 
+  // Выплаты: подтверждение закрывает заявку один раз и фиксирует расход.
+  db.prepare("INSERT INTO users(name,email,password,role,email_verified,balance,created_at) VALUES('PAS Executor','executor@pas4.local',?,'executor',1,25000,?)").run(bcrypt.hashSync('ExecutorPass123',8),Date.now());
+  const executorToken=await login('executor@pas4.local','ExecutorPass123');
+  const createdWithdrawal=await request('/api/wallet/withdraw',{method:'POST',token:executorToken,body:{amount:100,cardNumber:'4111111111111111'}});
+  assert.equal(createdWithdrawal.status,200,JSON.stringify(createdWithdrawal.data));
+  const withdrawalId=createdWithdrawal.data.withdrawal.id;
+  assert.equal(createdWithdrawal.data.user.balance,15000);
+  const approved=await request('/api/admin/withdrawals/'+withdrawalId+'/approve',{method:'POST',token:adminToken,body:{adminComment:'Перевод выполнен вручную'}});
+  assert.equal(approved.status,200,JSON.stringify(approved.data));
+  assert.equal(approved.data.withdrawal.status,'approved');
+  assert.equal((await request('/api/admin/withdrawals/'+withdrawalId+'/approve',{method:'POST',token:adminToken,body:{}})).status,409);
+  const withdrawalTx=await request('/api/wallet/transactions',{token:executorToken});
+  assert.equal(withdrawalTx.data.transactions.filter(x=>x.title==='Вывод средств').length,1);
+
+  const rejectedWithdrawal=await request('/api/wallet/withdraw',{method:'POST',token:executorToken,body:{amount:50,cardNumber:'4111111111111111'}});
+  assert.equal(rejectedWithdrawal.status,200,JSON.stringify(rejectedWithdrawal.data));
+  const rejected=await request('/api/admin/withdrawals/'+rejectedWithdrawal.data.withdrawal.id+'/reject',{method:'POST',token:adminToken,body:{adminComment:'Тестовое отклонение'}});
+  assert.equal(rejected.status,200,JSON.stringify(rejected.data));
+  assert.equal(rejected.data.withdrawal.status,'rejected');
+  const executorAfterRefund=await request('/api/auth/me',{token:executorToken});
+  assert.equal(executorAfterRefund.status,200);
+
+  // Аналитика: события учитываются в пределах выбранного периода, сессии фильтруются тем же диапазоном.
+  const analyticsNow=Date.now(),sid='pas_test_session_0001',vid='pas_test_visitor_0001';
+  const tracked=await request('/api/analytics/collect',{method:'POST',body:{sessionId:sid,visitorId:vid,type:'pageview',path:'/test-analytics',deviceType:'desktop',browser:'Test',os:'Test'}});
+  assert.equal(tracked.status,200,JSON.stringify(tracked.data));
+  const overview=await request('/api/admin/analytics/overview?from='+(analyticsNow-60000)+'&to='+(analyticsNow+1000),{token:adminToken});
+  assert.equal(overview.status,200,JSON.stringify(overview.data));
+  assert.ok(overview.data.totals.sessions>=1);
+  const analyticsSessions=await request('/api/admin/analytics/sessions?from='+(analyticsNow-60000)+'&to='+(analyticsNow+1000),{token:adminToken});
+  assert.equal(analyticsSessions.status,200);
+  assert.ok(analyticsSessions.data.sessions.some(x=>x.id===sid));
+
   // Если менеджеров нет, обращение должно попасть главному администратору.
   db.prepare("UPDATE users SET role='executor' WHERE email='manager@pas4.local'").run();
   const support=await request('/api/support/chat',{method:'POST',token:clientToken,body:{}});
