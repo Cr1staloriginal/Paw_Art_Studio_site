@@ -40,12 +40,12 @@ async function load(){
  $('status').textContent='Обновление…';
  try{
   const days=Number($('period').value),to=Date.now(),from=to-days*86400000;
-  const [d,s]=await Promise.all([api('/api/admin/analytics/overview?from='+from+'&to='+to),api('/api/admin/analytics/sessions?limit=60')]);
+  const [d,s]=await Promise.all([api('/api/admin/analytics/overview?from='+from+'&to='+to),api('/api/admin/analytics/sessions?limit=60&from='+from+'&to='+to)]);
   const t=d.totals;
   const cards=[['Уникальные посетители',t.visitors],['Сессии',t.sessions],['Просмотры страниц',t.pageViews],['Сейчас онлайн',t.active],['Средняя длительность',fmtDuration(t.avgDurationMs)],['Целевые действия',t.conversions],['Просмотров на сессию',t.sessions?(t.pageViews/t.sessions).toFixed(1):'0']];
   $('metrics').innerHTML=cards.map(c=>'<div class="card"><div class="muted">'+c[0]+'</div><div class="metric">'+c[1]+'</div></div>').join('');
   rows('sources',d.sources);rows('devices',d.devices);rows('pages',d.pages);rows('clicks',d.clicks);rows('conversions',d.conversionActions);
-  $('sessionRows').innerHTML=s.sessions.map(x=>'<tr class="session-row" data-id="'+esc(x.id)+'"><td>'+fmtDate(x.started_at)+'</td><td>'+esc(x.device_type)+' · '+esc(x.os)+'<br><span class="muted">'+esc(x.browser)+'</span></td><td>'+esc(x.utm_source||x.referrer_host||'Прямой заход')+'</td><td>'+x.page_views+'</td><td>'+fmtDuration(x.last_seen_at-x.started_at)+'</td></tr>').join('')||'<tr><td colspan="5" class="muted">Сессий пока нет</td></tr>';
+  $('sessionRows').innerHTML=s.sessions.map(x=>'<tr class="session-row" data-id="'+esc(x.id)+'"><td>'+fmtDate(x.started_at)+'</td><td>'+esc(x.device_type)+' · '+esc(x.os)+'<br><span class="muted">'+esc(x.browser)+'</span></td><td>'+esc(x.utm_source||x.referrer_host||'Прямой заход')+'</td><td>'+x.page_views+'</td><td>'+fmtDuration(Math.max(0,(x.ended_at||x.last_seen_at)-x.started_at))+'</td></tr>').join('')||'<tr><td colspan="5" class="muted">Сессий пока нет</td></tr>';
   $('status').textContent='Данные обновлены: '+new Date().toLocaleTimeString('ru-RU');
  }catch(e){$('status').innerHTML='<span class="error">'+esc(e.message)+'</span>'}
 }
