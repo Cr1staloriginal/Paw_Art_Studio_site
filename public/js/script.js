@@ -2520,3 +2520,39 @@ async function init() {
     console.log('🐾 Paw Art Studio v3.8 (hybrid) ready');
 }
 init();
+
+// Публикуем обработчики админ-панели в window: кнопки создаются динамически и используют inline-обработчики.
+Object.assign(window, {
+    openAdminPanel,
+    closeAdminPanel,
+    switchAdminTab,
+    openAdminUsersFromStats,
+    approveWithdrawal,
+    rejectWithdrawal,
+    approveRequest,
+    rejectRequest,
+    adminSetRole,
+    adminAdjustBalance,
+    adminZeroBalance,
+    openUserFull,
+    switchUserTab,
+    openContactRequest,
+    setContactRequestStatus,
+    archiveContactRequest,
+    filterAdminTransactions,
+    toggleTransactionExcluded,
+    createPartner,
+    partnerTerms,
+    partnerLinkAccount,
+    partnerStatus,
+    partnerPromo,
+    partnerContest,
+    partnerAd,
+    partnerPromoStatus,
+    partnerCampaign,
+    partnerRefundProject,
+    partnerConfirmPayment,
+    partnerLedgerAction,
+    partnerPayoutCreate,
+    partnerPayoutAction
+});
