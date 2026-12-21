@@ -2678,7 +2678,7 @@ app.get('/api/chats', auth, (req, res) => {
   try {
     const uid = Number(req.user.id);
     const rows = db.prepare(`
-      SELECT c.id,c.user_a,c.user_b,c.project_id,
+      SELECT c.id,c.user_a,c.user_b,c.project_id,c.support_ticket_id,
         p.title AS project_title,p.status AS project_status,
         CASE WHEN c.user_a=? THEN b.id ELSE a.id END AS peer_id,
         CASE WHEN c.user_a=? THEN b.name ELSE a.name END AS peer_name,
@@ -2706,7 +2706,7 @@ app.get('/api/chats', auth, (req, res) => {
       ORDER BY COALESCE(last_created,c.created_at) DESC
     `).all(uid,uid,uid,uid,uid,uid,uid,req.user.role||'client',Number(req.user.is_root)||0,uid,uid);
     return res.json({chats:rows.map(r=>({
-      id:Number(r.id),projectId:r.project_id==null?null:Number(r.project_id),
+      id:Number(r.id),projectId:r.project_id==null?null:Number(r.project_id),isSupport:r.support_ticket_id!=null,
       projectTitle:r.project_id==null?null:(r.project_title||('Заказ #'+r.project_id)),
       projectStatus:r.project_status||'',
       peer:{id:Number(r.peer_id),name:r.peer_name||'Пользователь',avatar:r.peer_avatar||null,role:r.peer_role||'client'},
