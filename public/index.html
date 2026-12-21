@@ -62,7 +62,7 @@
             <a onclick="scrollToSection('portfolio')">Портфолио</a>
             <a onclick="scrollToSection('about')">О нас</a>
             <a onclick="scrollToSection('faq')">FAQ</a>
-            <a onclick="scrollToSection('contact')">Контакты</a>
+
         </nav>
                 <div class="pas-language-switch" role="group" aria-label="Language">
             <button type="button" class="pas-language-option" data-lang="ru" aria-pressed="true">RU</button>
@@ -308,59 +308,7 @@
         </div>
     </section>
 
-    <section class="section contact" id="contact">
-        <div class="container">
-            <h2>Контакты</h2>
-            <p class="section-subtitle">Свяжитесь с нами удобным способом</p>
-            <div class="contact-wrapper">
-                <div class="contact-links">
-                    <a href="javascript:void(0)" onclick="openSocial('telegram', state.content?.contact_telegram || '@pawartstudio')">
-                        <i class="fab fa-telegram-plane"></i>
-                        <span data-content="contact_telegram">@pawartstudio</span>
-                    </a>
-                    <a href="javascript:void(0)" onclick="openEmail()" class="contact-email-link">
-                        <i class="fas fa-envelope"></i>
-                        <span data-content="contact_email">pawartstudioofficial@gmail.com</span>
-                        <button class="copy-btn" onclick="event.stopPropagation(); copyEmail()" title="Скопировать email">
-                            <i class="fas fa-copy"></i>
-                        </button>
-                    </a>
-                </div>
-                <div class="contact-form">
-                    <h3 style="margin-bottom:6px;">Оставить заявку</h3>
-                    <p style="color:var(--text-mute); font-size:0.9rem;">Мы ответим в течение 24 часов</p>
-                    <form id="contactForm" onsubmit="handleSubmit(event)">
-                        <label for="formName">Имя</label><input type="text" id="formName" name="name" placeholder="Как к вам обращаться?" maxlength="100" required />
-                        <label for="formProject">Проект</label><input type="text" id="formProject" name="project" placeholder="Название проекта" maxlength="200" />
-                        <label for="formService" class="inquiry-field-label">Что нужно <span class="inquiry-field-required">обязательно</span></label>
-                        <p class="inquiry-field-hint">Выберите услугу из списка — нажмите на поле, чтобы увидеть варианты.</p>
-                        <select id="formService" name="service" class="inquiry-select" required>
-                            <option value="Артики">Артики</option><option value="Премиум арт">Премиум арт</option>
-                            <option value="Чибики">Чибики</option><option value="Стикеры">Стикеры</option>
-                            <option value="Ава">Ава</option><option value="3D модель">3D модель</option>
-                            <option value="3D арт">3D арт</option><option value="Другое">Другое</option>
-                        </select>
-                        <label for="formMessage">Ссылка на референсы</label><textarea id="formMessage" name="reference" placeholder="Стиль, примеры, идеи..." maxlength="5000"></textarea>
-                        <label for="formPromoCode">Промокод партнёра (необязательно)</label>
-                        <input type="text" id="formPromoCode" name="promoCode" maxlength="32" placeholder="Например, FLUFFY10" autocomplete="off" />
-                        <p class="inquiry-field-hint">Скидка будет указана в заявке для подтверждения администрацией.</p>
-                        <label for="formContactMethod" class="inquiry-field-label">Способ связи <span class="inquiry-field-required">обязательно</span></label>
-                        <p class="inquiry-field-hint">Это тоже список. Выберите, где вам удобнее получить ответ.</p>
-                        <select id="formContactMethod" name="contactMethod" class="inquiry-select" required onchange="updateContactDetailField()">
-                            <option value="Сайт" selected>Сайт</option><option value="Discord">Discord</option>
-                            <option value="Telegram">Telegram</option><option value="VK">VK</option><option value="Телефон">Телефон</option><option value="Email">Email</option>
-                        </select>
-                        <div id="contactDetailBlock" class="inquiry-contact-detail" hidden>
-                            <label id="contactDetailLabel" for="formContactDetail">Контакт для связи</label>
-                            <input type="text" id="formContactDetail" name="contactDetail" maxlength="300" placeholder="Укажите контакт" />
-                            <p class="inquiry-field-hint">Укажите ник, номер или ссылку — в зависимости от выбранного способа.</p>
-                        </div>
-                        <button type="submit" class="btn" id="contactSubmitBtn">Отправить заявку</button>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </section>
+    
 </main>
 
 <footer>
@@ -375,11 +323,6 @@
             <a onclick="scrollToSection('projects')">Заказы</a>
             <a onclick="scrollToSection('portfolio')">Портфолио</a>
             <a onclick="scrollToSection('about')">О нас</a>
-        </div>
-        <div class="footer-col">
-            <h4>Соцсети</h4>
-            <a href="javascript:void(0)" onclick="openSocial('telegram', state.content?.contact_telegram || '@pawartstudio')"><i class="fab fa-telegram-plane"></i> Telegram</a>
-            <a href="javascript:void(0)" onclick="openEmail()"><i class="fas fa-envelope"></i> Email</a>
         </div>
     </div>
     <div class="container" style="padding-bottom:24px">
