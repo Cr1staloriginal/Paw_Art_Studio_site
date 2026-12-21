@@ -1665,8 +1665,8 @@ function renderChatList() {
         const peer=c.peer,preview=c.lastMessage?.text||'Нет сообщений',time=c.lastMessage?formatTime(c.lastMessage.createdAt):'';
         const unread=c.unread>0?'<span class="chat-unread">'+c.unread+'</span>':'';
         const online=state.onlineUsers.has(peer.id)?'<span class="chat-online"></span>':'';
-        const context=c.projectTitle?escapeHtml(c.projectTitle):'Личное сообщение';
-        return '<div class="chat-row" onclick="openChatWith('+peer.id+','+(c.projectId||'null')+')">'+
+        const context=c.isSupport?'Обращение в поддержку':(c.projectTitle?escapeHtml(c.projectTitle):'Личное сообщение');
+        return '<div class="chat-row" onclick="openChatWith('+peer.id+','+(c.projectId||'null')+','+c.id+')">'+
           '<div class="chat-avatar">'+userAvatarHtml(peer)+online+'</div><div class="chat-info">'+
           '<div class="chat-name">'+escapeHtml(peer.name)+'</div><div class="chat-project">'+context+'</div>'+
           '<div class="chat-preview">'+escapeHtml(preview)+'</div></div><div class="chat-meta">'+
@@ -1694,13 +1694,17 @@ function handleChatUserSearch(value) {
     clearTimeout(chatSearchTimer);
     chatSearchTimer=setTimeout(()=>searchChatUsers(value),250);
 }
-async function openChatWith(peerId,projectId=null) {
+async function openChatWith(peerId,projectId=null,existingChatId=null) {
     if(!state.user)return openAuth();
     try {
         if(state.currentChatId)state.socket?.emit('chat:leave',{chatId:state.currentChatId});
-        const body={peerId:Number(peerId)};
-        if(projectId)body.projectId=Number(projectId);
-        const {chatId,peer}=await api('/api/chats',{method:'POST',body});
+        let chatId=Number(existingChatId)||null,peer=null;
+        if(!chatId){
+            const body={peerId:Number(peerId)};
+            if(projectId)body.projectId=Number(projectId);
+            const opened=await api('/api/chats',{method:'POST',body});
+            chatId=Number(opened.chatId);peer=opened.peer;
+        }
         state.currentChatId=Number(chatId);
         if (state.socket?.connected) stopChatFallback();
         else startChatFallback();
