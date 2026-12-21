@@ -2834,13 +2834,14 @@ function appendSupportClientMessage(ticketId,clientId,text) {
     if(!ticket)throw new Error('SUPPORT_TICKET_NOT_FOUND');
     const info=db.prepare('INSERT INTO support_ticket_messages(ticket_id,sender_id,text,created_at) VALUES(?,?,?,?)').run(ticketId,clientId,text,now);
     const targets=ticket.claimed_manager_id
-      ? db.prepare('SELECT chat_id FROM support_ticket_chats WHERE ticket_id=? AND manager_id=?').all(ticketId,ticket.claimed_manager_id)
-      : db.prepare('SELECT chat_id FROM support_ticket_chats WHERE ticket_id=?').all(ticketId);
+      ? db.prepare('SELECT chat_id,manager_id FROM support_ticket_chats WHERE ticket_id=? AND manager_id=?').all(ticketId,ticket.claimed_manager_id)
+      : db.prepare('SELECT chat_id,manager_id FROM support_ticket_chats WHERE ticket_id=?').all(ticketId);
     for(const target of targets){
       const row=db.prepare('INSERT INTO messages(chat_id,sender_id,text,created_at) VALUES(?,?,?,?)').run(target.chat_id,clientId,text,now);
       const message={id:Number(row.lastInsertRowid),chatId:Number(target.chat_id),senderId:Number(clientId),text,createdAt:now,readAt:null};
       io.to('chat:'+Number(target.chat_id)).emit('chat:new',message);
       io.to('chat:'+Number(target.chat_id)).emit('chat:notify',{chatId:Number(target.chat_id),message:{senderName:'Клиент',text}});
+      io.to('user:'+Number(target.manager_id)).emit('chat:new',message);
       io.to('user:'+Number(target.manager_id)).emit('chat:notify',{chatId:Number(target.chat_id),message:{senderName:'Клиент',text}});
       notifyChatRecipientByEmail(Number(target.chat_id),clientId,text);
     }
