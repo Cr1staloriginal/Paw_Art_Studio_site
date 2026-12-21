@@ -134,5 +134,5 @@ test('PAS 4 request workflow, finance exclusions and manager chat', async t => {
   const winnerHistory=await request('/api/chats/'+winningChat.chat_id+'/messages',{token:managerToken});
   assert.equal(winnerHistory.data.messages.length,3);
   const loserHistory=await request('/api/chats/'+losingChat.chat_id+'/messages',{token:secondManagerToken});
-  assert.equal(loserHistory.data.messages.length,1,'После закрепления клиентские сообщения не должны идти другим менеджерам');
+  assert.equal(loserHistory.status,403,'После закрепления обращение закрывается для остальных менеджеров');
 });
