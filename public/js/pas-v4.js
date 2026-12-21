@@ -38,6 +38,7 @@
   function close(){
     const p=document.getElementById('pasSupportPanel'),launcher=document.getElementById('pasSupportLauncher');
     if(p)p.hidden=true;
+    if(launcher)launcher.hidden=false;
     stopPolling();
   }
   function setFormEnabled(enabled){
@@ -57,8 +58,8 @@
     if(box)box.innerHTML='<p class="pas-support-empty">Подключаем чат…</p>';
     try{
       const data=await api('/api/support/chat',{method:'POST',body:{}});
-      if(!data.chatId||!Number.isSafeInteger(Number(data.chatId))||Number(data.chatId)<=0)throw new Error('Сервер не вернул корректный идентификатор чата');
-      chatId=Number(data.chatId);myId=Number(data.userId)||null;
+      if(!data.ticketId||!Number.isSafeInteger(Number(data.ticketId))||Number(data.ticketId)<=0)throw new Error('Сервер не вернул корректный идентификатор обращения');
+      chatId=Number(data.ticketId);myId=Number(data.userId)||null;
       setFormEnabled(true);
       await loadMessages();
       document.getElementById('pasSupportInput')?.focus();
@@ -69,7 +70,7 @@
   }
   async function loadMessages(){
     if(!chatId)return;
-    try{const data=await api('/api/chats/'+chatId+'/messages');const box=document.getElementById('pasSupportMessages');if(!box)return;
+    try{const data=await api('/api/support/messages');const box=document.getElementById('pasSupportMessages');if(!box)return;
       box.innerHTML=(data.messages||[]).map(m=>'<div class="pas-support-message '+(Number(m.senderId)===currentUserId()?'mine':'')+'"><p>'+esc(m.text)+'</p><time>'+new Date(Number(m.createdAt)).toLocaleString('ru-RU',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})+'</time></div>').join('')||'<p class="pas-support-empty">Напишите ваш вопрос — вам ответит первый освободившийся менеджер.</p>';
       box.scrollTop=box.scrollHeight;
     }catch(e){console.warn('[PAS support chat]',e.message);}
@@ -79,7 +80,7 @@
     event.preventDefault();const input=document.getElementById('pasSupportInput'),button=event.submitter,text=(input?.value||'').trim();if(!text||!chatId||loading)return;
     if(button)button.disabled=true;
     try{
-      await api('/api/chats/'+chatId+'/messages',{method:'POST',body:{text}});
+      await api('/api/support/messages',{method:'POST',body:{text}});
       input.value='';
       await loadMessages();
     }catch(e){
