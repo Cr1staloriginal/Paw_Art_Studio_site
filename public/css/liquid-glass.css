@@ -1,0 +1,146 @@
+/* Liquid Glass — Paw Art Studio
+   Прогрессивное улучшение: базовые цвета остаются читаемыми без backdrop-filter. */
+:root {
+  --pas-glass-bg: rgba(31, 19, 36, .58);
+  --pas-glass-bg-strong: rgba(24, 14, 29, .78);
+  --pas-glass-border: rgba(255, 255, 255, .13);
+  --pas-glass-highlight: rgba(255, 255, 255, .075);
+  --pas-glass-shadow: 0 16px 42px rgba(0, 0, 0, .24);
+}
+
+/* Основные поверхности */
+header,
+.nav-links,
+.service-card,
+.project-card,
+.pricing-card,
+.faq-item,
+.modal-box,
+.admin-box,
+.dashboard-box,
+.pas-support-panel,
+.pas-footer-contact,
+.paw-inquiry-bar,
+.user-menu {
+  border-color: var(--pas-glass-border);
+  background-image: linear-gradient(145deg, var(--pas-glass-highlight), transparent 46%);
+  box-shadow: var(--pas-glass-shadow), inset 0 1px 0 rgba(255,255,255,.07);
+}
+
+/* Стеклянные интерактивные элементы */
+.filter,
+.btn-outline,
+.btn-login,
+.support-chip,
+.project-act-btn,
+.pas-footer-contact-links a {
+  border-color: rgba(255,255,255,.16);
+  background-color: rgba(255,255,255,.055);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07);
+}
+
+/* Акцентные кнопки сохраняют фирменный розово-фиолетовый градиент */
+.btn:not(.btn-outline),
+.admin-btn,
+.pas-support-launcher {
+  box-shadow: 0 8px 26px rgba(236,72,153,.22), inset 0 1px 0 rgba(255,255,255,.22);
+}
+
+/* Размытие включаем только при поддержке браузером */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  header {
+    background-color: rgba(13, 8, 16, .62);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
+    backdrop-filter: blur(22px) saturate(145%);
+  }
+
+  .nav-links,
+  .service-card,
+  .project-card,
+  .pricing-card,
+  .faq-item,
+  .modal-box,
+  .admin-box,
+  .dashboard-box,
+  .pas-support-panel,
+  .pas-footer-contact,
+  .paw-inquiry-bar,
+  .user-menu {
+    -webkit-backdrop-filter: blur(18px) saturate(138%);
+    backdrop-filter: blur(18px) saturate(138%);
+  }
+
+  .filter,
+  .btn-outline,
+  .btn-login,
+  .support-chip,
+  .project-act-btn,
+  .pas-footer-contact-links a {
+    -webkit-backdrop-filter: blur(12px) saturate(135%);
+    backdrop-filter: blur(12px) saturate(135%);
+  }
+}
+
+/* Мягкий блик на стеклянных карточках */
+.service-card,
+.project-card,
+.pricing-card,
+.faq-item,
+.modal-box,
+.admin-box,
+.dashboard-box,
+.pas-support-panel,
+.pas-footer-contact {
+  border-top-color: rgba(255,255,255,.2);
+}
+
+/* Уважение системной настройки уменьшения прозрачности */
+@media (prefers-reduced-transparency: reduce) {
+  header,
+  .nav-links,
+  .service-card,
+  .project-card,
+  .pricing-card,
+  .faq-item,
+  .modal-box,
+  .admin-box,
+  .dashboard-box,
+  .pas-support-panel,
+  .pas-footer-contact,
+  .paw-inquiry-bar,
+  .user-menu {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: rgba(26,16,25,.96);
+  }
+}
+
+/* На слабых устройствах и узких экранах уменьшаем стоимость размытия */
+@media (max-width: 700px) {
+  .service-card,
+  .project-card,
+  .pricing-card,
+  .faq-item,
+  .pas-footer-contact {
+    -webkit-backdrop-filter: blur(10px) saturate(125%);
+    backdrop-filter: blur(10px) saturate(125%);
+  }
+  .modal-box,
+  .admin-box,
+  .pas-support-panel {
+    -webkit-backdrop-filter: blur(14px) saturate(130%);
+    backdrop-filter: blur(14px) saturate(130%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .service-card,
+  .project-card,
+  .pricing-card,
+  .filter,
+  .btn,
+  .btn-outline,
+  .pas-footer-contact-links a {
+    transition-duration: .01ms !important;
+  }
+}
