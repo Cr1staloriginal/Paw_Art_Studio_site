@@ -2825,12 +2825,16 @@ function ensureSupportTicket(clientId) {
       ticket=db.prepare('SELECT * FROM support_tickets WHERE id=?').get(info.lastInsertRowid);
     }
     const managers=db.prepare("SELECT id FROM users WHERE id<>? AND (role IN ('manager','admin') OR is_root=1) ORDER BY CASE WHEN role='manager' THEN 0 WHEN is_root=1 THEN 1 ELSE 2 END,id").all(uid);
-    if(!managers.length)throw new Error('SUPPORT_STAFF_UNAVAILABLE');
+    // Даже без назначенных менеджеров обращение создаётся, а сообщения сохраняются
+    // в общей истории. Когда менеджер появится, его отдельный чат получит историю.
     for(const manager of managers){
       if(db.prepare('SELECT 1 FROM support_ticket_chats WHERE ticket_id=? AND manager_id=?').get(ticket.id,manager.id))continue;
       const a=Math.min(uid,Number(manager.id)),b=Math.max(uid,Number(manager.id));
       const info=db.prepare('INSERT INTO chats(user_a,user_b,project_id,support_ticket_id,created_at) VALUES(?,?,NULL,?,?)').run(a,b,ticket.id,now);
       db.prepare('INSERT INTO support_ticket_chats(ticket_id,manager_id,chat_id,created_at) VALUES(?,?,?,?)').run(ticket.id,manager.id,info.lastInsertRowid,now);
+      db.prepare(`INSERT INTO messages(chat_id,sender_id,text,created_at)
+        SELECT ?,sender_id,text,created_at FROM support_ticket_messages
+        WHERE ticket_id=? ORDER BY created_at,id`).run(info.lastInsertRowid,ticket.id);
     }
     return ticket;
   })();
@@ -2882,7 +2886,8 @@ app.post('/api/support/chat', auth, (req,res) => {
   try{
     if(isSupportStaff(req.user))return res.status(403).json({error:'Сотрудники поддержки не могут открывать клиентские обращения'});
     const ticket=ensureSupportTicket(req.user.id);
-    return res.json({ticketId:Number(ticket.id),userId:Number(req.user.id),claimed:Boolean(ticket.claimed_manager_id)});
+    const staffAvailable=Number(db.prepare("SELECT COUNT(*) AS n FROM users WHERE id<>? AND (role IN ('manager','admin') OR is_root=1)").get(req.user.id).n||0);
+    return res.json({ticketId:Number(ticket.id),userId:Number(req.user.id),claimed:Boolean(ticket.claimed_manager_id),staffAvailable});
   }catch(e){
     if(e.message==='SUPPORT_STAFF_UNAVAILABLE')return res.status(503).json({error:'Сейчас нет доступных менеджеров. Попробуйте позже.'});
     console.error('[support chat]',e);return res.status(500).json({error:'Не удалось открыть чат поддержки'});
@@ -2891,11 +2896,11 @@ app.post('/api/support/chat', auth, (req,res) => {
 app.get('/api/support/messages', auth, (req,res) => {
   if(isSupportStaff(req.user))return res.status(403).json({error:'Нет доступа к обращениям поддержки'});
   try{
-    const ticket=db.prepare("SELECT id,claimed_manager_id FROM support_tickets WHERE client_id=? AND status='open'").get(req.user.id);
-    if(!ticket)return res.json({messages:[],claimed:false});
+    const ticket=ensureSupportTicket(req.user.id);
     const messages=db.prepare('SELECT id,sender_id AS senderId,text,created_at AS createdAt FROM support_ticket_messages WHERE ticket_id=? ORDER BY created_at,id LIMIT 500').all(ticket.id)
       .map(m=>({...m,id:Number(m.id),senderId:Number(m.senderId),createdAt:Number(m.createdAt)}));
-    return res.json({messages,claimed:Boolean(ticket.claimed_manager_id)});
+    const staffAvailable=Number(db.prepare("SELECT COUNT(*) AS n FROM users WHERE id<>? AND (role IN ('manager','admin') OR is_root=1)").get(req.user.id).n||0);
+    return res.json({messages,claimed:Boolean(ticket.claimed_manager_id),staffAvailable});
   }catch(e){console.error('[support messages]',e);return res.status(500).json({error:'Не удалось загрузить сообщения поддержки'});}
 });
 app.post('/api/support/messages', auth, (req,res) => {
