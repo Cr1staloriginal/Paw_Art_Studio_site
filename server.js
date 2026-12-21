@@ -2704,7 +2704,7 @@ app.get('/api/chats', auth, (req, res) => {
           AND ? IN (p.client_id,p.executor_id)
         ))
       ORDER BY COALESCE(last_created,c.created_at) DESC
-    `).all(uid,uid,uid,uid,uid,uid,uid,uid,req.user.role||'client',Number(req.user.is_root)||0,uid);
+    `).all(uid,uid,uid,uid,uid,uid,uid,req.user.role||'client',Number(req.user.is_root)||0,uid,uid);
     return res.json({chats:rows.map(r=>({
       id:Number(r.id),projectId:r.project_id==null?null:Number(r.project_id),
       projectTitle:r.project_id==null?null:(r.project_title||('Заказ #'+r.project_id)),
