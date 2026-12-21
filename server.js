@@ -2692,7 +2692,7 @@ app.get('/api/chats', auth, (req, res) => {
       JOIN users b ON b.id=c.user_b
       LEFT JOIN projects p ON p.id=c.project_id
       WHERE (c.user_a=? OR c.user_b=?)
-        AND (? <> 'client' OR c.support_ticket_id IS NULL)
+        AND ((? IN ('manager','admin') OR ?=1) OR c.support_ticket_id IS NULL)
         AND (c.project_id IS NULL OR (
           p.contact_method='Сайт' AND p.executor_id IS NOT NULL
           AND ((p.client_id=c.user_a AND p.executor_id=c.user_b)
@@ -2700,7 +2700,7 @@ app.get('/api/chats', auth, (req, res) => {
           AND ? IN (p.client_id,p.executor_id)
         ))
       ORDER BY COALESCE(last_created,c.created_at) DESC
-    `).all(uid,uid,uid,uid,uid,uid,uid,uid,req.user.role||'client');
+    `).all(uid,uid,uid,uid,uid,uid,uid,uid,req.user.role||'client',Number(req.user.is_root)||0);
     return res.json({chats:rows.map(r=>({
       id:Number(r.id),projectId:r.project_id==null?null:Number(r.project_id),
       projectTitle:r.project_id==null?null:(r.project_title||('Заказ #'+r.project_id)),
@@ -2841,6 +2841,8 @@ function appendSupportClientMessage(ticketId,clientId,text) {
       const message={id:Number(row.lastInsertRowid),chatId:Number(target.chat_id),senderId:Number(clientId),text,createdAt:now,readAt:null};
       io.to('chat:'+Number(target.chat_id)).emit('chat:new',message);
       io.to('chat:'+Number(target.chat_id)).emit('chat:notify',{chatId:Number(target.chat_id),message:{senderName:'Клиент',text}});
+      io.to('user:'+Number(target.manager_id)).emit('chat:notify',{chatId:Number(target.chat_id),message:{senderName:'Клиент',text}});
+      notifyChatRecipientByEmail(Number(target.chat_id),clientId,text);
     }
     db.prepare('UPDATE support_tickets SET updated_at=? WHERE id=?').run(now,ticketId);
     return {id:Number(info.lastInsertRowid),ticketId:Number(ticketId),senderId:Number(clientId),text,createdAt:now};
@@ -2867,7 +2869,7 @@ function appendSupportManagerMessage(chatId,managerId,text) {
 }
 app.post('/api/support/chat', auth, (req,res) => {
   try{
-    if(req.user.role!=='client')return res.status(403).json({error:'Чат поддержки предназначен для клиентов'});
+    if(isSupportStaff(req.user))return res.status(403).json({error:'Сотрудники поддержки не могут открывать клиентские обращения'});
     const ticket=ensureSupportTicket(req.user.id);
     return res.json({ticketId:Number(ticket.id),userId:Number(req.user.id),claimed:Boolean(ticket.claimed_manager_id)});
   }catch(e){
@@ -2876,7 +2878,7 @@ app.post('/api/support/chat', auth, (req,res) => {
   }
 });
 app.get('/api/support/messages', auth, (req,res) => {
-  if(req.user.role!=='client')return res.status(403).json({error:'Нет доступа к обращениям поддержки'});
+  if(isSupportStaff(req.user))return res.status(403).json({error:'Нет доступа к обращениям поддержки'});
   try{
     const ticket=db.prepare("SELECT id,claimed_manager_id FROM support_tickets WHERE client_id=? AND status='open'").get(req.user.id);
     if(!ticket)return res.json({messages:[],claimed:false});
@@ -2886,7 +2888,7 @@ app.get('/api/support/messages', auth, (req,res) => {
   }catch(e){console.error('[support messages]',e);return res.status(500).json({error:'Не удалось загрузить сообщения поддержки'});}
 });
 app.post('/api/support/messages', auth, (req,res) => {
-  if(req.user.role!=='client')return res.status(403).json({error:'Нет доступа к обращениям поддержки'});
+  if(isSupportStaff(req.user))return res.status(403).json({error:'Нет доступа к обращениям поддержки'});
   const text=String(req.body?.text||'').trim().slice(0,2000);
   if(!text)return res.status(400).json({error:'Введите сообщение'});
   try{
@@ -2918,6 +2920,7 @@ io.use((socket, next) => {
 
 io.on('connection', (socket) => {
   const uid = Number(socket.data.user.id);
+  socket.join('user:'+uid);
   const socketEventWindows = new Map();
   const allowSocketEvent = (eventName, max, windowMs = 10000) => {
     const now = Date.now();
