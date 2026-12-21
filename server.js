@@ -2693,6 +2693,10 @@ app.get('/api/chats', auth, (req, res) => {
       LEFT JOIN projects p ON p.id=c.project_id
       WHERE (c.user_a=? OR c.user_b=?)
         AND ((? IN ('manager','admin') OR ?=1) OR c.support_ticket_id IS NULL)
+        AND (c.support_ticket_id IS NULL OR EXISTS (
+          SELECT 1 FROM support_ticket_chats stc JOIN support_tickets st ON st.id=stc.ticket_id
+          WHERE stc.chat_id=c.id AND (st.claimed_manager_id IS NULL OR st.claimed_manager_id=?)
+        ))
         AND (c.project_id IS NULL OR (
           p.contact_method='Сайт' AND p.executor_id IS NOT NULL
           AND ((p.client_id=c.user_a AND p.executor_id=c.user_b)
@@ -2700,7 +2704,7 @@ app.get('/api/chats', auth, (req, res) => {
           AND ? IN (p.client_id,p.executor_id)
         ))
       ORDER BY COALESCE(last_created,c.created_at) DESC
-    `).all(uid,uid,uid,uid,uid,uid,uid,uid,req.user.role||'client',Number(req.user.is_root)||0);
+    `).all(uid,uid,uid,uid,uid,uid,uid,uid,req.user.role||'client',Number(req.user.is_root)||0,uid);
     return res.json({chats:rows.map(r=>({
       id:Number(r.id),projectId:r.project_id==null?null:Number(r.project_id),
       projectTitle:r.project_id==null?null:(r.project_title||('Заказ #'+r.project_id)),
@@ -2869,6 +2873,8 @@ function appendSupportManagerMessage(chatId,managerId,text) {
     db.prepare('INSERT INTO support_ticket_messages(ticket_id,sender_id,text,created_at) VALUES(?,?,?,?)').run(link.ticket_id,managerId,text,now);
     const row=db.prepare('INSERT INTO messages(chat_id,sender_id,text,created_at) VALUES(?,?,?,?)').run(chatId,managerId,text,now);
     db.prepare('UPDATE support_tickets SET updated_at=? WHERE id=?').run(now,link.ticket_id);
+    const otherManagers=db.prepare('SELECT manager_id FROM support_ticket_chats WHERE ticket_id=? AND manager_id<>?').all(link.ticket_id,managerId);
+    for(const other of otherManagers)io.to('user:'+Number(other.manager_id)).emit('support:claimed',{ticketId:Number(link.ticket_id)});
     return {ticketId:Number(link.ticket_id),message:{id:Number(row.lastInsertRowid),chatId:Number(chatId),senderId:Number(managerId),text,createdAt:now,readAt:null}};
   })();
 }
