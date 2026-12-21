@@ -433,37 +433,6 @@ safeAddColumn('projects', 'partner_id', 'INTEGER');
 safeAddColumn('projects', 'contact_method', "TEXT NOT NULL DEFAULT 'Не указан'");
 safeAddColumn('projects', 'contact_detail', 'TEXT');
 safeAddColumn('chats', 'project_id', 'INTEGER');
-safeAddColumn('chats', 'support_ticket_id', 'INTEGER');
-db.exec(`
-  DROP INDEX IF EXISTS idx_chats_pair_project;
-  CREATE UNIQUE INDEX IF NOT EXISTS idx_chats_pair_project_support
-    ON chats(user_a,user_b,COALESCE(project_id,0),COALESCE(support_ticket_id,0));
-  CREATE TABLE IF NOT EXISTS support_tickets (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL,
-    claimed_manager_id INTEGER, status TEXT NOT NULL DEFAULT 'open',
-    created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
-    FOREIGN KEY(client_id) REFERENCES users(id) ON DELETE CASCADE,
-    FOREIGN KEY(claimed_manager_id) REFERENCES users(id) ON DELETE SET NULL
-  );
-  CREATE UNIQUE INDEX IF NOT EXISTS idx_support_ticket_open_client
-    ON support_tickets(client_id) WHERE status='open';
-  CREATE TABLE IF NOT EXISTS support_ticket_chats (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id INTEGER NOT NULL,
-    manager_id INTEGER NOT NULL, chat_id INTEGER NOT NULL UNIQUE, created_at INTEGER NOT NULL,
-    FOREIGN KEY(ticket_id) REFERENCES support_tickets(id) ON DELETE CASCADE,
-    FOREIGN KEY(manager_id) REFERENCES users(id) ON DELETE CASCADE,
-    FOREIGN KEY(chat_id) REFERENCES chats(id) ON DELETE CASCADE,
-    UNIQUE(ticket_id,manager_id)
-  );
-  CREATE TABLE IF NOT EXISTS support_ticket_messages (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id INTEGER NOT NULL,
-    sender_id INTEGER NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL,
-    FOREIGN KEY(ticket_id) REFERENCES support_tickets(id) ON DELETE CASCADE,
-    FOREIGN KEY(sender_id) REFERENCES users(id) ON DELETE CASCADE
-  );
-  CREATE INDEX IF NOT EXISTS idx_support_ticket_messages
-    ON support_ticket_messages(ticket_id,created_at,id);
-`);
 
 // Allow one persistent conversation per customer/executor pair AND order.
 // Rebuild only the legacy table that had UNIQUE(user_a,user_b); message IDs
@@ -503,6 +472,38 @@ db.exec(`
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_chats_pair_project ON chats(user_a,user_b,COALESCE(project_id,0))');
   }
 }
+safeAddColumn('chats', 'support_ticket_id', 'INTEGER');
+db.exec(`
+  DROP INDEX IF EXISTS idx_chats_pair_project;
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_chats_pair_project_support
+    ON chats(user_a,user_b,COALESCE(project_id,0),COALESCE(support_ticket_id,0));
+  CREATE TABLE IF NOT EXISTS support_tickets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL,
+    claimed_manager_id INTEGER, status TEXT NOT NULL DEFAULT 'open',
+    created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+    FOREIGN KEY(client_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY(claimed_manager_id) REFERENCES users(id) ON DELETE SET NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_support_ticket_open_client
+    ON support_tickets(client_id) WHERE status='open';
+  CREATE TABLE IF NOT EXISTS support_ticket_chats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id INTEGER NOT NULL,
+    manager_id INTEGER NOT NULL, chat_id INTEGER NOT NULL UNIQUE, created_at INTEGER NOT NULL,
+    FOREIGN KEY(ticket_id) REFERENCES support_tickets(id) ON DELETE CASCADE,
+    FOREIGN KEY(manager_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY(chat_id) REFERENCES chats(id) ON DELETE CASCADE,
+    UNIQUE(ticket_id,manager_id)
+  );
+  CREATE TABLE IF NOT EXISTS support_ticket_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id INTEGER NOT NULL,
+    sender_id INTEGER NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL,
+    FOREIGN KEY(ticket_id) REFERENCES support_tickets(id) ON DELETE CASCADE,
+    FOREIGN KEY(sender_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_support_ticket_messages
+    ON support_ticket_messages(ticket_id,created_at,id);
+`);
+
 safeAddColumn('projects', 'payment_status', "TEXT NOT NULL DEFAULT 'unpaid'");
 db.exec(`
   CREATE TABLE IF NOT EXISTS project_deliveries (
