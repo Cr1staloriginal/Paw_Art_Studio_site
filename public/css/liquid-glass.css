@@ -144,3 +144,240 @@ header,
     transition-duration: .01ms !important;
   }
 }
+
+/* Расширение Liquid Glass на дополнительные рабочие интерфейсы сайта. */
+.balance-card,
+.wallet-stat,
+.tx-row,
+.role-current,
+.money-presets button,
+.admin-user-card,
+.request-card,
+.stat-card,
+.withdrawal-card,
+.user-modal-stat,
+.public-profile-works .my-portfolio-item,
+.contact-form,
+.contact-links a,
+.upload-zone,
+.pd-status-controls,
+.chat-search-user,
+.chat-head,
+.msgr-header,
+.chat-input,
+.pas-support-message,
+.pas-support-form input,
+.pas-finance-filters input,
+.pas-finance-filters select {
+  border-color: rgba(255,255,255,.12);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.055), 0 10px 28px rgba(0,0,0,.12);
+}
+
+.dash-tabs,
+.user-modal-tabs,
+.auth-tabs {
+  border: 1px solid rgba(255,255,255,.1);
+  background: rgba(255,255,255,.045);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+}
+
+.dash-tab:not(.active),
+.user-modal-tab:not(.active),
+.auth-tab:not(.active),
+.admin-tab:not(.active) {
+  border: 1px solid transparent;
+  background: rgba(255,255,255,.025);
+}
+
+.dash-tab.active,
+.user-modal-tab.active,
+.auth-tab.active,
+.admin-tab.active {
+  border-color: rgba(255,255,255,.2);
+  box-shadow: 0 6px 20px rgba(236,72,153,.22), inset 0 1px 0 rgba(255,255,255,.2);
+}
+
+/* Поля ввода — лёгкое стекло, но без потери контраста и видимого фокуса. */
+.auth-form input,
+.auth-form select,
+.auth-form textarea,
+.contact-form input,
+.contact-form select,
+.contact-form textarea,
+.money-box input,
+.chat-input input,
+.pas-support-form input,
+.pas-finance-filters input,
+.pas-finance-filters select,
+.modal-box input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.modal-box select,
+.modal-box textarea,
+.admin-box input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.admin-box select,
+.admin-box textarea {
+  border-color: rgba(255,255,255,.14);
+  background-color: rgba(255,255,255,.045);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.045);
+}
+
+.auth-form input:focus,
+.auth-form select:focus,
+.auth-form textarea:focus,
+.contact-form input:focus,
+.contact-form select:focus,
+.contact-form textarea:focus,
+.money-box input:focus,
+.chat-input input:focus,
+.pas-support-form input:focus,
+.modal-box input:focus,
+.modal-box select:focus,
+.modal-box textarea:focus,
+.admin-box input:focus,
+.admin-box select:focus,
+.admin-box textarea:focus {
+  border-color: rgba(236,72,153,.72);
+  box-shadow: 0 0 0 3px rgba(236,72,153,.13), inset 0 1px 0 rgba(255,255,255,.06);
+}
+
+/* Чат, уведомления и плавающие панели */
+.chat-window,
+.chat-search-results,
+.toast,
+.toast-container,
+.notification,
+.notification-item,
+.dropdown-menu,
+.context-menu,
+.popover,
+.tooltip-panel {
+  border-color: rgba(255,255,255,.14);
+  box-shadow: 0 18px 48px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.06);
+}
+
+.chat-window,
+.chat-search-results,
+.toast,
+.toast-container,
+.notification,
+.notification-item,
+.dropdown-menu,
+.context-menu,
+.popover,
+.tooltip-panel {
+  background-color: rgba(25,15,30,.82);
+}
+
+.chat-row:hover,
+.chat-row.active,
+.user-menu a:hover {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+/* Тонкие отражения на больших поверхностях */
+.balance-card,
+.request-card,
+.stat-card,
+.withdrawal-card,
+.contact-form,
+.upload-zone {
+  background-image: linear-gradient(145deg, rgba(255,255,255,.055), transparent 58%);
+}
+
+.pas-support-message.mine {
+  border-color: rgba(255,255,255,.16);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .balance-card,
+  .wallet-stat,
+  .tx-row,
+  .role-current,
+  .request-card,
+  .stat-card,
+  .withdrawal-card,
+  .user-modal-stat,
+  .contact-form,
+  .contact-links a,
+  .upload-zone,
+  .pd-status-controls,
+  .chat-search-user,
+  .chat-head,
+  .msgr-header,
+  .chat-input,
+  .pas-support-message,
+  .pas-support-form input,
+  .pas-finance-filters input,
+  .pas-finance-filters select,
+  .dash-tabs,
+  .user-modal-tabs,
+  .auth-tabs {
+    -webkit-backdrop-filter: blur(14px) saturate(132%);
+    backdrop-filter: blur(14px) saturate(132%);
+  }
+
+  .toast,
+  .toast-container,
+  .notification,
+  .notification-item,
+  .dropdown-menu,
+  .context-menu,
+  .popover,
+  .tooltip-panel,
+  .chat-search-results {
+    -webkit-backdrop-filter: blur(20px) saturate(145%);
+    backdrop-filter: blur(20px) saturate(145%);
+  }
+}
+
+@media (max-width: 700px) {
+  .balance-card,
+  .request-card,
+  .stat-card,
+  .withdrawal-card,
+  .contact-form,
+  .upload-zone,
+  .chat-search-user {
+    -webkit-backdrop-filter: blur(9px) saturate(120%);
+    backdrop-filter: blur(9px) saturate(120%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .balance-card,
+  .wallet-stat,
+  .tx-row,
+  .role-current,
+  .request-card,
+  .stat-card,
+  .withdrawal-card,
+  .user-modal-stat,
+  .contact-form,
+  .contact-links a,
+  .upload-zone,
+  .pd-status-controls,
+  .chat-search-user,
+  .chat-head,
+  .msgr-header,
+  .chat-input,
+  .pas-support-message,
+  .pas-support-form input,
+  .pas-finance-filters input,
+  .pas-finance-filters select,
+  .dash-tabs,
+  .user-modal-tabs,
+  .auth-tabs,
+  .toast,
+  .toast-container,
+  .notification,
+  .notification-item,
+  .dropdown-menu,
+  .context-menu,
+  .popover,
+  .tooltip-panel,
+  .chat-search-results {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
