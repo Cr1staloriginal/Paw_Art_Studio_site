@@ -433,6 +433,37 @@ safeAddColumn('projects', 'partner_id', 'INTEGER');
 safeAddColumn('projects', 'contact_method', "TEXT NOT NULL DEFAULT 'Не указан'");
 safeAddColumn('projects', 'contact_detail', 'TEXT');
 safeAddColumn('chats', 'project_id', 'INTEGER');
+safeAddColumn('chats', 'support_ticket_id', 'INTEGER');
+db.exec(`
+  DROP INDEX IF EXISTS idx_chats_pair_project;
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_chats_pair_project_support
+    ON chats(user_a,user_b,COALESCE(project_id,0),COALESCE(support_ticket_id,0));
+  CREATE TABLE IF NOT EXISTS support_tickets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER NOT NULL,
+    claimed_manager_id INTEGER, status TEXT NOT NULL DEFAULT 'open',
+    created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+    FOREIGN KEY(client_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY(claimed_manager_id) REFERENCES users(id) ON DELETE SET NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_support_ticket_open_client
+    ON support_tickets(client_id) WHERE status='open';
+  CREATE TABLE IF NOT EXISTS support_ticket_chats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id INTEGER NOT NULL,
+    manager_id INTEGER NOT NULL, chat_id INTEGER NOT NULL UNIQUE, created_at INTEGER NOT NULL,
+    FOREIGN KEY(ticket_id) REFERENCES support_tickets(id) ON DELETE CASCADE,
+    FOREIGN KEY(manager_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY(chat_id) REFERENCES chats(id) ON DELETE CASCADE,
+    UNIQUE(ticket_id,manager_id)
+  );
+  CREATE TABLE IF NOT EXISTS support_ticket_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id INTEGER NOT NULL,
+    sender_id INTEGER NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL,
+    FOREIGN KEY(ticket_id) REFERENCES support_tickets(id) ON DELETE CASCADE,
+    FOREIGN KEY(sender_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_support_ticket_messages
+    ON support_ticket_messages(ticket_id,created_at,id);
+`);
 
 // Allow one persistent conversation per customer/executor pair AND order.
 // Rebuild only the legacy table that had UNIQUE(user_a,user_b); message IDs
@@ -2599,7 +2630,7 @@ app.get('/api/portfolio', (req, res) => {
 
 /* Chat API endpoints used by the messenger UI. */
 function getAllowedProjectChat(chatId) {
-  return db.prepare(`SELECT c.id,c.user_a,c.user_b,c.project_id,p.client_id,p.executor_id,p.contact_method,p.status
+  return db.prepare(`SELECT c.id,c.user_a,c.user_b,c.project_id,c.support_ticket_id,p.client_id,p.executor_id,p.contact_method,p.status
     FROM chats c LEFT JOIN projects p ON p.id=c.project_id WHERE c.id=?`).get(chatId);
 }
 function canUseProjectChat(chat, userId) {
@@ -2660,6 +2691,7 @@ app.get('/api/chats', auth, (req, res) => {
       JOIN users b ON b.id=c.user_b
       LEFT JOIN projects p ON p.id=c.project_id
       WHERE (c.user_a=? OR c.user_b=?)
+        AND (? <> 'client' OR c.support_ticket_id IS NULL)
         AND (c.project_id IS NULL OR (
           p.contact_method='Сайт' AND p.executor_id IS NOT NULL
           AND ((p.client_id=c.user_a AND p.executor_id=c.user_b)
@@ -2667,7 +2699,7 @@ app.get('/api/chats', auth, (req, res) => {
           AND ? IN (p.client_id,p.executor_id)
         ))
       ORDER BY COALESCE(last_created,c.created_at) DESC
-    `).all(uid,uid,uid,uid,uid,uid,uid,uid);
+    `).all(uid,uid,uid,uid,uid,uid,uid,uid,req.user.role||'client');
     return res.json({chats:rows.map(r=>({
       id:Number(r.id),projectId:r.project_id==null?null:Number(r.project_id),
       projectTitle:r.project_id==null?null:(r.project_title||('Заказ #'+r.project_id)),
@@ -2727,6 +2759,11 @@ app.get('/api/chats/:chatId/messages', auth, (req,res) => {
     const chat=getAllowedProjectChat(chatId);
     if(!chat) return res.status(404).json({error:'Чат не найден'});
     if(!canUseProjectChat(chat,req.user.id)) return res.status(403).json({error:'Нет доступа к этому чату'});
+    if(chat.support_ticket_id){
+      const link=db.prepare('SELECT manager_id FROM support_ticket_chats WHERE chat_id=?').get(chatId);
+      const ticket=db.prepare('SELECT claimed_manager_id FROM support_tickets WHERE id=?').get(chat.support_ticket_id);
+      if(!link||Number(link.manager_id)!==Number(req.user.id)||!isSupportStaff(req.user)||(ticket?.claimed_manager_id&&Number(ticket.claimed_manager_id)!==Number(req.user.id)))return res.status(403).json({error:'Это обращение уже принято другим менеджером'});
+    }
     db.prepare('UPDATE messages SET read_at=? WHERE chat_id=? AND sender_id<>? AND read_at IS NULL').run(Date.now(),chatId,req.user.id);
     const messages=db.prepare(`SELECT m.id,m.chat_id AS chatId,m.sender_id AS senderId,m.text,m.created_at AS createdAt,m.read_at AS readAt
       FROM messages m WHERE m.chat_id=? ORDER BY m.created_at ASC,m.id ASC LIMIT 500`).all(chatId)
@@ -2746,6 +2783,14 @@ app.post('/api/chats/:chatId/messages', auth, (req,res) => {
     const chat=getAllowedProjectChat(chatId);
     if(!chat) return res.status(404).json({error:'Чат не найден'});
     if(!canUseProjectChat(chat,req.user.id)) return res.status(403).json({error:'Нет доступа к этому чату'});
+    if(chat.support_ticket_id){
+      if(!isSupportStaff(req.user))return res.status(403).json({error:'Клиент должен писать через чат поддержки'});
+      const result=appendSupportManagerMessage(chatId,req.user.id,cleanText);
+      io.to('chat:'+chatId).emit('chat:new',result.message);
+      io.to('chat:'+chatId).emit('chat:notify',{chatId,message:{senderName:req.user.name||'Менеджер',text:cleanText}});
+      notifyChatRecipientByEmail(chatId,req.user.id,cleanText);
+      return res.status(201).json({message:result.message,claimed:true});
+    }
     const now=Date.now();
     const info=db.prepare('INSERT INTO messages(chat_id,sender_id,text,created_at) VALUES(?,?,?,?)').run(chatId,Number(req.user.id),cleanText,now);
     const message={id:Number(info.lastInsertRowid),chatId,senderId:Number(req.user.id),text:cleanText,createdAt:now,readAt:null};
@@ -2759,17 +2804,99 @@ app.post('/api/chats/:chatId/messages', auth, (req,res) => {
   }
 });
 
+function isSupportStaff(user) {
+  return Boolean(user && (['manager','admin'].includes(user.role) || Number(user.is_root) === 1));
+}
+function ensureSupportTicket(clientId) {
+  const uid=Number(clientId),now=Date.now();
+  return db.transaction(()=>{
+    let ticket=db.prepare("SELECT * FROM support_tickets WHERE client_id=? AND status='open'").get(uid);
+    if(!ticket){
+      const info=db.prepare("INSERT INTO support_tickets(client_id,status,created_at,updated_at) VALUES(?,'open',?,?)").run(uid,now,now);
+      ticket=db.prepare('SELECT * FROM support_tickets WHERE id=?').get(info.lastInsertRowid);
+    }
+    const managers=db.prepare("SELECT id FROM users WHERE id<>? AND (role IN ('manager','admin') OR is_root=1) ORDER BY CASE WHEN role='manager' THEN 0 WHEN is_root=1 THEN 1 ELSE 2 END,id").all(uid);
+    if(!managers.length)throw new Error('SUPPORT_STAFF_UNAVAILABLE');
+    for(const manager of managers){
+      if(db.prepare('SELECT 1 FROM support_ticket_chats WHERE ticket_id=? AND manager_id=?').get(ticket.id,manager.id))continue;
+      const a=Math.min(uid,Number(manager.id)),b=Math.max(uid,Number(manager.id));
+      const info=db.prepare('INSERT INTO chats(user_a,user_b,project_id,support_ticket_id,created_at) VALUES(?,?,NULL,?,?)').run(a,b,ticket.id,now);
+      db.prepare('INSERT INTO support_ticket_chats(ticket_id,manager_id,chat_id,created_at) VALUES(?,?,?,?)').run(ticket.id,manager.id,info.lastInsertRowid,now);
+    }
+    return ticket;
+  })();
+}
+function appendSupportClientMessage(ticketId,clientId,text) {
+  const now=Date.now();
+  return db.transaction(()=>{
+    const ticket=db.prepare("SELECT * FROM support_tickets WHERE id=? AND client_id=? AND status='open'").get(ticketId,clientId);
+    if(!ticket)throw new Error('SUPPORT_TICKET_NOT_FOUND');
+    const info=db.prepare('INSERT INTO support_ticket_messages(ticket_id,sender_id,text,created_at) VALUES(?,?,?,?)').run(ticketId,clientId,text,now);
+    const targets=ticket.claimed_manager_id
+      ? db.prepare('SELECT chat_id FROM support_ticket_chats WHERE ticket_id=? AND manager_id=?').all(ticketId,ticket.claimed_manager_id)
+      : db.prepare('SELECT chat_id FROM support_ticket_chats WHERE ticket_id=?').all(ticketId);
+    for(const target of targets){
+      const row=db.prepare('INSERT INTO messages(chat_id,sender_id,text,created_at) VALUES(?,?,?,?)').run(target.chat_id,clientId,text,now);
+      const message={id:Number(row.lastInsertRowid),chatId:Number(target.chat_id),senderId:Number(clientId),text,createdAt:now,readAt:null};
+      io.to('chat:'+Number(target.chat_id)).emit('chat:new',message);
+      io.to('chat:'+Number(target.chat_id)).emit('chat:notify',{chatId:Number(target.chat_id),message:{senderName:'Клиент',text}});
+    }
+    db.prepare('UPDATE support_tickets SET updated_at=? WHERE id=?').run(now,ticketId);
+    return {id:Number(info.lastInsertRowid),ticketId:Number(ticketId),senderId:Number(clientId),text,createdAt:now};
+  })();
+}
+function appendSupportManagerMessage(chatId,managerId,text) {
+  const now=Date.now();
+  return db.transaction(()=>{
+    const link=db.prepare('SELECT ticket_id,manager_id FROM support_ticket_chats WHERE chat_id=?').get(chatId);
+    if(!link||Number(link.manager_id)!==Number(managerId))throw new Error('SUPPORT_CHAT_FORBIDDEN');
+    const ticket=db.prepare("SELECT * FROM support_tickets WHERE id=? AND status='open'").get(link.ticket_id);
+    if(!ticket)throw new Error('SUPPORT_TICKET_NOT_FOUND');
+    if(ticket.claimed_manager_id&&Number(ticket.claimed_manager_id)!==Number(managerId))throw new Error('SUPPORT_ALREADY_CLAIMED');
+    if(!ticket.claimed_manager_id){
+      db.prepare("UPDATE support_tickets SET claimed_manager_id=?,updated_at=? WHERE id=? AND claimed_manager_id IS NULL").run(managerId,now,link.ticket_id);
+      const current=db.prepare('SELECT claimed_manager_id FROM support_tickets WHERE id=?').get(link.ticket_id);
+      if(!current||Number(current.claimed_manager_id)!==Number(managerId))throw new Error('SUPPORT_ALREADY_CLAIMED');
+    }
+    db.prepare('INSERT INTO support_ticket_messages(ticket_id,sender_id,text,created_at) VALUES(?,?,?,?)').run(link.ticket_id,managerId,text,now);
+    const row=db.prepare('INSERT INTO messages(chat_id,sender_id,text,created_at) VALUES(?,?,?,?)').run(chatId,managerId,text,now);
+    db.prepare('UPDATE support_tickets SET updated_at=? WHERE id=?').run(now,link.ticket_id);
+    return {ticketId:Number(link.ticket_id),message:{id:Number(row.lastInsertRowid),chatId:Number(chatId),senderId:Number(managerId),text,createdAt:now,readAt:null}};
+  })();
+}
 app.post('/api/support/chat', auth, (req,res) => {
   try{
-    const uid=Number(req.user.id);
-    // Сначала направляем обращение менеджеру, а если менеджеров нет — главному администратору.
-    // Главный администратор создаётся при запуске сервера, поэтому клиент не остаётся без адресата.
-    const m=db.prepare("SELECT id,name,avatar FROM users WHERE id<>? AND (role IN ('manager','admin') OR is_root=1) ORDER BY CASE WHEN role='manager' THEN 0 WHEN is_root=1 THEN 1 ELSE 2 END,id ASC LIMIT 1").get(uid);
-    if(!m)return res.status(503).json({error:'Не удалось подключить поддержку. Попробуйте открыть чат немного позже.'});
-    const a=Math.min(uid,Number(m.id)),b=Math.max(uid,Number(m.id));let c=db.prepare('SELECT id FROM chats WHERE user_a=? AND user_b=? AND project_id IS NULL').get(a,b);
-    if(!c){const x=db.prepare('INSERT INTO chats(user_a,user_b,project_id,created_at) VALUES(?,?,NULL,?)').run(a,b,Date.now());c={id:Number(x.lastInsertRowid)};}
-    return res.json({chatId:Number(c.id),userId:uid,manager:{id:Number(m.id),name:m.name||'Менеджер',avatar:m.avatar||null}});
-  }catch(e){console.error('[support chat]',e);return res.status(500).json({error:'Не удалось открыть чат с менеджером'});}
+    if(req.user.role!=='client')return res.status(403).json({error:'Чат поддержки предназначен для клиентов'});
+    const ticket=ensureSupportTicket(req.user.id);
+    return res.json({ticketId:Number(ticket.id),userId:Number(req.user.id),claimed:Boolean(ticket.claimed_manager_id)});
+  }catch(e){
+    if(e.message==='SUPPORT_STAFF_UNAVAILABLE')return res.status(503).json({error:'Сейчас нет доступных менеджеров. Попробуйте позже.'});
+    console.error('[support chat]',e);return res.status(500).json({error:'Не удалось открыть чат поддержки'});
+  }
+});
+app.get('/api/support/messages', auth, (req,res) => {
+  if(req.user.role!=='client')return res.status(403).json({error:'Нет доступа к обращениям поддержки'});
+  try{
+    const ticket=db.prepare("SELECT id,claimed_manager_id FROM support_tickets WHERE client_id=? AND status='open'").get(req.user.id);
+    if(!ticket)return res.json({messages:[],claimed:false});
+    const messages=db.prepare('SELECT id,sender_id AS senderId,text,created_at AS createdAt FROM support_ticket_messages WHERE ticket_id=? ORDER BY created_at,id LIMIT 500').all(ticket.id)
+      .map(m=>({...m,id:Number(m.id),senderId:Number(m.senderId),createdAt:Number(m.createdAt)}));
+    return res.json({messages,claimed:Boolean(ticket.claimed_manager_id)});
+  }catch(e){console.error('[support messages]',e);return res.status(500).json({error:'Не удалось загрузить сообщения поддержки'});}
+});
+app.post('/api/support/messages', auth, (req,res) => {
+  if(req.user.role!=='client')return res.status(403).json({error:'Нет доступа к обращениям поддержки'});
+  const text=String(req.body?.text||'').trim().slice(0,2000);
+  if(!text)return res.status(400).json({error:'Введите сообщение'});
+  try{
+    const ticket=ensureSupportTicket(req.user.id);
+    const message=appendSupportClientMessage(ticket.id,req.user.id,text);
+    return res.status(201).json({message});
+  }catch(e){
+    if(e.message==='SUPPORT_STAFF_UNAVAILABLE')return res.status(503).json({error:'Сейчас нет доступных менеджеров. Попробуйте позже.'});
+    if(e.message==='SUPPORT_TICKET_NOT_FOUND')return res.status(404).json({error:'Обращение поддержки не найдено'});
+    console.error('[support message]',e);return res.status(500).json({error:'Не удалось отправить сообщение'});
+  }
 });
 
 /* ==================== CHATS ==================== */
@@ -2823,6 +2950,15 @@ io.on('connection', (socket) => {
       return;
     }
     try {
+      if(chat.support_ticket_id){
+        const staff=db.prepare('SELECT id,name,role,is_root FROM users WHERE id=?').get(uid);
+        if(!isSupportStaff(staff)){socket.emit('chat:error',{message:'Клиент должен писать через чат поддержки'});return;}
+        const result=appendSupportManagerMessage(id,uid,cleanText);
+        io.to('chat:'+id).emit('chat:new',result.message);
+        io.to('chat:'+id).emit('chat:notify',{chatId:id,message:{senderName:socket.data.user.name,text:cleanText}});
+        notifyChatRecipientByEmail(id,uid,cleanText);
+        return;
+      }
       const now = Date.now();
       const info = db.prepare('INSERT INTO messages (chat_id, sender_id, text, created_at) VALUES (?, ?, ?, ?)')
         .run(id, uid, cleanText, now);
