@@ -468,8 +468,6 @@ safeAddColumn('chats', 'project_id', 'INTEGER');
     } finally {
       db.pragma('foreign_keys = ON');
     }
-  } else {
-    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_chats_pair_project ON chats(user_a,user_b,COALESCE(project_id,0))');
   }
 }
 safeAddColumn('chats', 'support_ticket_id', 'INTEGER');
