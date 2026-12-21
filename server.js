@@ -2889,7 +2889,6 @@ app.post('/api/support/chat', auth, (req,res) => {
     const staffAvailable=Number(db.prepare("SELECT COUNT(*) AS n FROM users WHERE id<>? AND (role IN ('manager','admin') OR is_root=1)").get(req.user.id).n||0);
     return res.json({ticketId:Number(ticket.id),userId:Number(req.user.id),claimed:Boolean(ticket.claimed_manager_id),staffAvailable});
   }catch(e){
-    if(e.message==='SUPPORT_STAFF_UNAVAILABLE')return res.status(503).json({error:'Сейчас нет доступных менеджеров. Попробуйте позже.'});
     console.error('[support chat]',e);return res.status(500).json({error:'Не удалось открыть чат поддержки'});
   }
 });
@@ -2912,7 +2911,6 @@ app.post('/api/support/messages', auth, (req,res) => {
     const message=appendSupportClientMessage(ticket.id,req.user.id,text);
     return res.status(201).json({message});
   }catch(e){
-    if(e.message==='SUPPORT_STAFF_UNAVAILABLE')return res.status(503).json({error:'Сейчас нет доступных менеджеров. Попробуйте позже.'});
     if(e.message==='SUPPORT_TICKET_NOT_FOUND')return res.status(404).json({error:'Обращение поддержки не найдено'});
     console.error('[support message]',e);return res.status(500).json({error:'Не удалось отправить сообщение'});
   }
