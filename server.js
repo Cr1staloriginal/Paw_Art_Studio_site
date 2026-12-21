@@ -2731,15 +2731,15 @@ app.post('/api/chats', auth, (req,res) => {
         Number(project.executor_id)!==(req.user.role==='executor'?uid:peerId)||
         project.contact_method!=='Сайт'||!project.executor_id)
         return res.status(403).json({error:'Чат заказа доступен только его заказчику и назначенному исполнителю при связи через сайт'});
-      chat=db.prepare('SELECT id,project_id FROM chats WHERE user_a=? AND user_b=? AND project_id=?').get(userA,userB,requestedProjectId);
+      chat=db.prepare('SELECT id,project_id FROM chats WHERE user_a=? AND user_b=? AND project_id=? AND support_ticket_id IS NULL').get(userA,userB,requestedProjectId);
       if(!chat) {
         const info=db.prepare('INSERT INTO chats(user_a,user_b,project_id,created_at) VALUES(?,?,?,?)').run(userA,userB,requestedProjectId,Date.now());
         chat={id:Number(info.lastInsertRowid),project_id:requestedProjectId};
       }
     } else {
-      chat=db.prepare('SELECT id,project_id FROM chats WHERE user_a=? AND user_b=? AND project_id IS NULL').get(userA,userB);
+      chat=db.prepare('SELECT id,project_id FROM chats WHERE user_a=? AND user_b=? AND project_id IS NULL AND support_ticket_id IS NULL').get(userA,userB);
       if(!chat) {
-        const info=db.prepare('INSERT OR IGNORE INTO chats(user_a,user_b,project_id,created_at) VALUES(?,?,NULL,?)').run(userA,userB,Date.now());
+        const info=db.prepare('INSERT OR IGNORE INTO chats(user_a,user_b,project_id,support_ticket_id,created_at) VALUES(?,?,NULL,NULL,?)').run(userA,userB,Date.now());
         chat=db.prepare('SELECT id,project_id FROM chats WHERE user_a=? AND user_b=? AND project_id IS NULL').get(userA,userB);
       }
     }
@@ -2800,6 +2800,10 @@ app.post('/api/chats/:chatId/messages', auth, (req,res) => {
     notifyChatRecipientByEmail(chatId,req.user.id,cleanText);
     return res.status(201).json({message});
   } catch(err) {
+    if(['SUPPORT_ALREADY_CLAIMED','SUPPORT_CHAT_FORBIDDEN'].includes(err.message))
+      return res.status(403).json({error:'Обращение уже принято другим менеджером'});
+    if(err.message==='SUPPORT_TICKET_NOT_FOUND')
+      return res.status(404).json({error:'Обращение поддержки не найдено'});
     console.error('Ошибка отправки сообщения через API:',err);
     return res.status(500).json({error:'Не удалось отправить сообщение'});
   }
