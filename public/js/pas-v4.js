@@ -46,10 +46,11 @@
     if(input)input.disabled=!enabled;
     if(button)button.disabled=!enabled;
   }
-  function showConnectionError(){
+  function showConnectionError(reason=''){
     const box=document.getElementById('pasSupportMessages');
     if(!box)return;
-    box.innerHTML='<div class="pas-support-error"><p>Сейчас не удалось подключить чат. Попробуйте ещё раз чуть позже.</p><button type="button" id="pasSupportRetry">Повторить подключение</button></div>';
+    const detail=reason?'<p class="pas-support-inline-error">Причина: '+esc(reason)+'</p>':'';
+    box.innerHTML='<div class="pas-support-error"><p>Сейчас не удалось подключить чат. Попробуйте ещё раз чуть позже.</p>'+detail+'<button type="button" id="pasSupportRetry">Повторить подключение</button></div>';
     document.getElementById('pasSupportRetry')?.addEventListener('click',()=>{box.innerHTML='<p class="pas-support-empty">Подключаем чат…</p>';ensureChat();});
   }
   async function ensureChat(){
@@ -65,13 +66,15 @@
       document.getElementById('pasSupportInput')?.focus();
     }catch(e){
       console.warn('[PAS support chat] Не удалось подключить чат:',e.message);
-      showConnectionError();
+      showConnectionError(e.message);
     }finally{loading=false;}
   }
   async function loadMessages(){
     if(!chatId)return;
     try{const data=await api('/api/support/messages');const box=document.getElementById('pasSupportMessages');if(!box)return;
-      box.innerHTML=(data.messages||[]).map(m=>'<div class="pas-support-message '+(Number(m.senderId)===currentUserId()?'mine':'')+'"><p>'+esc(m.text)+'</p><time>'+new Date(Number(m.createdAt)).toLocaleString('ru-RU',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})+'</time></div>').join('')||'<p class="pas-support-empty">Напишите ваш вопрос — вам ответит первый освободившийся менеджер.</p>';
+      const staffNotice=Number(data.staffAvailable)===0?'<p class="pas-support-inline-error">Сейчас менеджеры не подключены. Ваши сообщения сохраняются, а история появится у менеджеров, когда они подключатся.</p>':'';
+      const messagesHtml=(data.messages||[]).map(m=>'<div class="pas-support-message '+(Number(m.senderId)===currentUserId()?'mine':'')+'"><p>'+esc(m.text)+'</p><time>'+new Date(Number(m.createdAt)).toLocaleString('ru-RU',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})+'</time></div>').join('');
+      box.innerHTML=staffNotice+(messagesHtml||'<p class="pas-support-empty">Напишите ваш вопрос — вам ответит первый освободившийся менеджер.</p>');
       box.scrollTop=box.scrollHeight;
     }catch(e){console.warn('[PAS support chat]',e.message);}
   }
