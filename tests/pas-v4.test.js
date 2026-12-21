@@ -135,4 +135,30 @@ test('PAS 4 request workflow, finance exclusions and manager chat', async t => {
   assert.equal(winnerHistory.data.messages.length,3);
   const loserHistory=await request('/api/chats/'+losingChat.chat_id+'/messages',{token:secondManagerToken});
   assert.equal(loserHistory.status,403,'После закрепления обращение закрывается для остальных менеджеров');
+
+  // При отсутствии менеджеров клиент всё равно может оставить обращение.
+  db.prepare("INSERT INTO users(name,email,password,role,email_verified,created_at) VALUES('PAS Quiet Client','quiet-client@pas4.local',?,'client',1,?)").run(bcrypt.hashSync('QuietClient123',8),Date.now());
+  const quietClientToken=await login('quiet-client@pas4.local','QuietClient123');
+  db.prepare("UPDATE users SET role='client',is_root=0 WHERE role IN ('manager','admin') OR is_root=1").run();
+  const quietSupport=await request('/api/support/chat',{method:'POST',token:quietClientToken,body:{}});
+  assert.equal(quietSupport.status,200,JSON.stringify(quietSupport.data));
+  assert.equal(quietSupport.data.staffAvailable,0);
+  const quietSent=await request('/api/support/messages',{method:'POST',token:quietClientToken,body:{text:'Сообщение до подключения менеджеров'}});
+  assert.equal(quietSent.status,201,JSON.stringify(quietSent.data));
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM support_ticket_chats WHERE ticket_id=?').get(quietSupport.data.ticketId).n,0);
+
+  db.prepare("UPDATE users SET role='manager' WHERE email IN ('manager@pas4.local','manager2@pas4.local')").run();
+  db.prepare("UPDATE users SET role='admin',is_root=1 WHERE email='admin@pas4.local'").run();
+  const quietHistory=await request('/api/support/messages',{token:quietClientToken});
+  assert.equal(quietHistory.status,200,JSON.stringify(quietHistory.data));
+  assert.equal(quietHistory.data.staffAvailable,3);
+  assert.equal(quietHistory.data.messages.length,1);
+  const quietManagerChats=db.prepare('SELECT manager_id,chat_id FROM support_ticket_chats WHERE ticket_id=?').all(quietSupport.data.ticketId);
+  assert.equal(quietManagerChats.length,3);
+  for(const entry of quietManagerChats){
+    const history=await request('/api/chats/'+entry.chat_id+'/messages',{token:entry.manager_id===db.prepare("SELECT id FROM users WHERE email='manager@pas4.local'").get().id?managerToken:entry.manager_id===db.prepare("SELECT id FROM users WHERE email='manager2@pas4.local'").get().id?secondManagerToken:adminToken});
+    assert.equal(history.status,200,JSON.stringify(history.data));
+    assert.equal(history.data.messages.length,1);
+    assert.equal(history.data.messages[0].text,'Сообщение до подключения менеджеров');
+  }
 });
