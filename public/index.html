@@ -39,6 +39,15 @@
 
 <style>
 .pas-language-switch{display:flex;align-items:center;gap:4px;margin:0 12px 0 auto;padding:4px;border:1px solid var(--border,rgba(255,255,255,.15));border-radius:999px;background:var(--card,rgba(255,255,255,.05));flex-shrink:0}.pas-language-option{border:0;background:transparent;color:var(--text-mute,#aaa);font:600 11px Inter,sans-serif;padding:6px 8px;border-radius:999px;cursor:pointer}.pas-language-option.active{background:var(--accent,#8b78ff);color:#fff}@media(max-width:900px){.pas-language-switch{margin:8px 0 8px auto}}
+
+.pas-footer-contact{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:26px 30px;border:1px solid var(--border,rgba(255,255,255,.14));border-radius:22px;background:linear-gradient(135deg,rgba(139,120,255,.13),rgba(179,209,243,.08));}
+.pas-footer-contact-copy h2{margin:6px 0;font-size:clamp(1.35rem,3vw,1.8rem);}
+.pas-footer-contact-copy p{margin:0;color:var(--text-mute,#aaa);}
+.pas-footer-contact-links{display:flex;flex-direction:column;gap:12px;min-width:min(100%,310px);}
+.pas-footer-contact-links a{display:flex;align-items:center;gap:10px;color:var(--text,#fff);text-decoration:none;overflow-wrap:anywhere;}
+.pas-footer-contact-links a:hover{color:var(--accent,#a99aff);}
+.pas-footer-contact-links i{width:20px;text-align:center;color:var(--accent,#a99aff);}
+@media(max-width:700px){.pas-footer-contact{align-items:stretch;flex-direction:column;padding:22px 18px;}.pas-footer-contact-links{min-width:0;}}
 </style>
 </head>
 <body>
@@ -354,11 +363,6 @@
     </section>
 </main>
 
-<section class="section" id="partnersSection" style="padding-top:35px">
- <div class="container"><div class="section-head"><span class="section-kicker">COMMUNITY</span><h2>Наши партнёры 🐾</h2><p>Сообщества, с которыми Paw Art Studio развивает творческую фурри-среду.</p></div>
- <div id="partnersGrid" class="grid grid-3"><div class="admin-empty">Загружаем партнёров…</div></div>
- <p style="text-align:center;margin-top:18px"><a href="/partner.html">Уже являетесь партнёром? Открыть партнёрский кабинет ↗</a></p></div>
-</section>
 <footer>
     <div class="container footer-grid">
         <div class="footer-col">
@@ -377,6 +381,19 @@
             <a href="javascript:void(0)" onclick="openSocial('telegram', state.content?.contact_telegram || '@pawartstudio')"><i class="fab fa-telegram-plane"></i> Telegram</a>
             <a href="javascript:void(0)" onclick="openEmail()"><i class="fas fa-envelope"></i> Email</a>
         </div>
+    </div>
+    <div class="container" style="padding-bottom:24px">
+        <section class="pas-footer-contact" aria-labelledby="pasFooterContactTitle">
+            <div class="pas-footer-contact-copy">
+                <span class="section-kicker">PAW ART STUDIO</span>
+                <h2 id="pasFooterContactTitle">Связаться с нами</h2>
+                <p>Хотите обсудить заказ? Напишите нам удобным способом.</p>
+            </div>
+            <div class="pas-footer-contact-links">
+                <a href="mailto:pawartstudioofficial@gmail.com"><i class="fas fa-envelope" aria-hidden="true"></i><span>pawartstudioofficial@gmail.com</span></a>
+                <a href="https://t.me/PawArtStudiostuff" target="_blank" rel="noopener noreferrer"><i class="fab fa-telegram-plane" aria-hidden="true"></i><span>Telegram · @PawArtStudiostuff</span></a>
+            </div>
+        </section>
     </div>
     <div class="footer-bottom"><div class="container">&copy; 2026 PAW ART STUDIO</div></div>
 </footer>
