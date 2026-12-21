@@ -40,16 +40,19 @@
 <style>
 .pas-language-switch{display:flex;align-items:center;gap:4px;margin:0 12px 0 auto;padding:4px;border:1px solid var(--border,rgba(255,255,255,.15));border-radius:999px;background:var(--card,rgba(255,255,255,.05));flex-shrink:0}.pas-language-option{border:0;background:transparent;color:var(--text-mute,#aaa);font:600 11px Inter,sans-serif;padding:6px 8px;border-radius:999px;cursor:pointer}.pas-language-option.active{background:var(--accent,#8b78ff);color:#fff}@media(max-width:900px){.pas-language-switch{margin:8px 0 8px auto}}
 
-/* Контакты — отдельная широкая полоса внизу футера, как в макете. */
-.pas-footer-contact{width:100vw;max-width:none;position:relative;left:50%;transform:translateX(-50%);box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:32px;margin:0;padding:24px max(30px,calc((100vw - 1200px)/2));border:0;border-top:1px solid rgba(179,209,243,.2);border-bottom:1px solid rgba(179,209,243,.2);border-radius:0;background:linear-gradient(100deg,rgba(18,112,190,.48),rgba(35,91,177,.34) 55%,rgba(139,120,255,.3));}
+/* Карточка контактов в фирменной тёмной палитре Paw Art Studio. */
+#contact.section{padding:clamp(28px,5vw,52px) 0;border-top:0;}
+.pas-footer-contact{position:relative;isolation:isolate;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:clamp(20px,4vw,42px);width:100%;max-width:1120px;margin:0 auto;padding:clamp(22px,3.5vw,36px);overflow:hidden;border:1px solid rgba(236,72,153,.28);border-radius:24px;background:radial-gradient(ellipse at 0% 0%,rgba(236,72,153,.16),transparent 48%),radial-gradient(ellipse at 100% 100%,rgba(168,85,247,.16),transparent 48%),linear-gradient(145deg,#1a1019 0%,#171020 58%,#1d1224 100%);box-shadow:0 18px 48px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.035);}
+.pas-footer-contact:before{content:"";position:absolute;z-index:-1;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,var(--accent,#ec4899),var(--accent-2,#a855f7),var(--accent-3,#22d3ee));}
 .pas-footer-contact-copy{min-width:0;flex:1;}
-.pas-footer-contact-copy h2{margin:5px 0;font-size:clamp(1.25rem,2.4vw,1.65rem);text-align:left;}
-.pas-footer-contact-copy p{margin:0;color:var(--text-mute,#c4c6d5);font-size:.95rem;}
-.pas-footer-contact-links{display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-width:min(100%,340px);}
-.pas-footer-contact-links a{display:flex;align-items:center;gap:10px;color:var(--text,#fff);text-decoration:none;overflow-wrap:anywhere;}
-.pas-footer-contact-links a:hover{color:var(--accent,#a99aff);}
-.pas-footer-contact-links i{width:20px;flex:0 0 20px;text-align:center;color:var(--accent,#a99aff);}
-@media(max-width:700px){.pas-footer-contact{left:50%;gap:16px;flex-direction:column;align-items:flex-start;padding:20px 22px;}.pas-footer-contact-copy,.pas-footer-contact-links{width:100%;min-width:0;}.pas-footer-contact-copy h2{font-size:1.35rem;}.pas-footer-contact-links{gap:9px;}.pas-footer-contact-links a{font-size:.92rem;}}
+.pas-footer-contact-copy .section-kicker{display:inline-flex;align-items:center;gap:8px;margin-bottom:8px;padding:5px 11px;border:1px solid rgba(236,72,153,.3);border-radius:999px;background:rgba(236,72,153,.09);color:var(--accent-light,#f9a8d4);font-size:.72rem;font-weight:800;letter-spacing:.12em;}
+.pas-footer-contact-copy h2{margin:0 0 8px;font-size:clamp(1.35rem,2.5vw,1.8rem);text-align:left;}
+.pas-footer-contact-copy p{max-width:520px;margin:0;color:var(--text-mute,#b9aaba);font-size:.95rem;line-height:1.65;}
+.pas-footer-contact-links{display:flex;flex-direction:column;align-items:stretch;gap:10px;width:min(100%,370px);min-width:0;}
+.pas-footer-contact-links a{display:flex;align-items:center;gap:12px;min-width:0;padding:12px 15px;border:1px solid rgba(255,255,255,.09);border-radius:14px;background:rgba(255,255,255,.035);color:var(--text,#fff);text-decoration:none;overflow-wrap:anywhere;transition:background .2s,border-color .2s,transform .2s;}
+.pas-footer-contact-links a:hover{transform:translateY(-2px);border-color:rgba(236,72,153,.42);background:rgba(236,72,153,.09);color:var(--accent-light,#f9a8d4);}
+.pas-footer-contact-links i{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border:1px solid rgba(236,72,153,.22);border-radius:11px;background:linear-gradient(135deg,rgba(236,72,153,.18),rgba(168,85,247,.16));color:var(--accent-light,#f9a8d4);}
+@media(max-width:700px){#contact.section{padding:26px 0 34px;}.pas-footer-contact{gap:20px;flex-direction:column;align-items:stretch;padding:22px 18px;border-radius:20px;}.pas-footer-contact-copy,.pas-footer-contact-links{width:100%;min-width:0;}.pas-footer-contact-copy h2{font-size:1.4rem;}.pas-footer-contact-links{gap:9px;}.pas-footer-contact-links a{font-size:.9rem;padding:11px 12px;}}
 </style>
 </head>
 <body>
