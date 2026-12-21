@@ -1590,6 +1590,7 @@ function connectSocket() {
         }
     });
     state.socket.on('chat:error', (data) => showToast('❌ ' + (data?.message || 'Сообщение не отправлено'), 'error'));
+    state.socket.on('support:claimed', () => loadChats());
     state.socket.on('chat:new', (msg) => {
         const arr = state.chatMessages[msg.chatId] || [];
         const isNew = !arr.some(m => Number(m.id) === Number(msg.id));
