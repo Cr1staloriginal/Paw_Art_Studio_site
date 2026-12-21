@@ -17,8 +17,9 @@
     root.innerHTML=`
       <button id="pasSupportLauncher" class="pas-support-launcher" type="button" title="Открыть чат поддержки" aria-label="Открыть чат поддержки"><i class="fas fa-headset pas-support-icon" aria-hidden="true"></i><span>Чат поддержки</span></button>
       <section id="pasSupportPanel" class="pas-support-panel" aria-label="Чат с поддержкой" hidden>
-        <header class="pas-support-head"><div><strong>Поддержка Paw Art Studio</strong><small>Напишите ваш вопрос — вам ответит первый освободившийся менеджер.</small></div><button id="pasSupportClose" type="button" aria-label="Закрыть чат">×</button></header>
-        <div id="pasSupportMessages" class="pas-support-messages" aria-live="polite"><p class="pas-support-empty">Напишите ваш вопрос — вам ответит первый освободившийся менеджер.</p></div>
+        <header class="pas-support-head"><div><strong>Поддержка Paw Art Studio</strong></div><button id="pasSupportClose" type="button" aria-label="Закрыть чат">×</button></header>
+        <div id="pasSupportMessages" class="pas-support-messages" aria-live="polite"><p class="pas-support-empty">Напишите ваш вопрос, чтобы начать диалог.</p></div>
+        <div class="pas-support-hint">Вам ответит первый освободившийся менеджер</div>
         <form id="pasSupportForm" class="pas-support-form"><input id="pasSupportInput" maxlength="2000" autocomplete="off" placeholder="Напишите сообщение…" required disabled><button type="submit" aria-label="Отправить" disabled>➤</button></form>
       </section>`;
     document.body.appendChild(root);
@@ -74,7 +75,7 @@
     try{const data=await api('/api/support/messages');const box=document.getElementById('pasSupportMessages');if(!box)return;
       const staffNotice=Number(data.staffAvailable)===0?'<p class="pas-support-inline-error">Сейчас менеджеры не подключены. Ваши сообщения сохраняются, а история появится у менеджеров, когда они подключатся.</p>':'';
       const messagesHtml=(data.messages||[]).map(m=>'<div class="pas-support-message '+(Number(m.senderId)===currentUserId()?'mine':'')+'"><p>'+esc(m.text)+'</p><time>'+new Date(Number(m.createdAt)).toLocaleString('ru-RU',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})+'</time></div>').join('');
-      box.innerHTML=staffNotice+(messagesHtml||'<p class="pas-support-empty">Напишите ваш вопрос — вам ответит первый освободившийся менеджер.</p>');
+      box.innerHTML=staffNotice+(messagesHtml||'<p class="pas-support-empty">Напишите ваш вопрос, чтобы начать диалог.</p>');
       box.scrollTop=box.scrollHeight;
     }catch(e){console.warn('[PAS support chat]',e.message);}
   }
